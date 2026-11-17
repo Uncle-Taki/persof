@@ -587,6 +587,7 @@ export function LiveApp() {
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            data-testid={`workspace-tab-${tab.id}`}
             aria-label={fa ? tab.fa : tab.en}
             className={tab.id === current.tab ? "active" : ""}
             onClick={() => navigate(tab.id)}
@@ -805,6 +806,7 @@ export function LiveApp() {
                           </div>
                           {row.offer.product_id && (
                             <button
+                              data-testid={`interest-toggle-${row.offer.product_id}`}
                               disabled={busy}
                               className={`live-icon ${isInterested(row.offer.product_id) ? "saved" : ""}`}
                               aria-label={t(
@@ -977,6 +979,7 @@ export function LiveApp() {
                         {(product.unit || product.pack_size) && <small>{product.pack_size ? `${product.pack_size} ` : ""}{product.unit}</small>}
                       </div>
                       <button
+                        data-testid={`interest-toggle-${product.id}`}
                         className={
                           isInterested(product.id)
                             ? "live-secondary saved"

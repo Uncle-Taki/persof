@@ -73,23 +73,23 @@ test.describe("server-backed workspace", () => {
   });
   test("persists interest changes across reload", async ({ page }) => {
     await signIn(page);
-    await page.getByRole("button", { name: /^(Product interests|Interests)$/ }).click();
+    await page.getByTestId("workspace-tab-interests").click();
     const card = page.locator(".live-catalog-card").last();
     await expect(card).toBeVisible();
-    const button = card.getByRole("button", { name: /^(Saved|Add|ذخیره شده|افزودن)$/ });
+    const button = card.locator('[data-testid^="interest-toggle-"]');
     const saved = await button.innerText();
     await button.click();
     await expect(button).toHaveText(saved.trim() === "Saved" ? "Add" : "Saved");
     await page.reload();
     await expect(
-      page.locator(".live-catalog-card").last().getByRole("button", { name: /^(Saved|Add|ذخیره شده|افزودن)$/ }),
+      page.locator(".live-catalog-card").last().locator('[data-testid^="interest-toggle-"]'),
     ).toHaveText(saved.trim() === "Saved" ? "Add" : "Saved");
   });
   test("resolves a source through the gateway and persists pause/resume", async ({
     page,
   }) => {
     await signIn(page);
-    await page.getByRole("button", { name: /^(Healthcare sources|Sources)$/ }).click();
+    await page.getByTestId("workspace-tab-sources").click();
     await page
       .getByLabel("Telegram link or username")
       .fill("@tech_super_fixture");
