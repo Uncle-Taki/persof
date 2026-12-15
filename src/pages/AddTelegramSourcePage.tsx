@@ -37,7 +37,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
   const [hasLinkedDiscussion, setHasLinkedDiscussion] = useState(true);
   const [discussionUsername, setDiscussionUsername] = useState('@tehran_pharmacy_chat');
   const [discussionTitleFa, setDiscussionTitleFa] = useState(
-    'گروه گفتگوی متصل تبادل داروخانه‌های تهران'
+    'گروه گفت‌وگوی متصل تبادل داروخانه‌های تهران'
   );
   const [cityFocusFa, setCityFocusFa] = useState('تهران');
   const [isResolving, setIsResolving] = useState(false);
@@ -56,7 +56,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
       } else if (lower.includes('super') || lower.includes('bazaar') || lower.includes('hub')) {
         setPeerType('supergroup');
         setHasLinkedDiscussion(false);
-        setTitleFa('سوپرگروه تامین‌کنندگان تجهیزات سلامت (شبیه‌سازی‌شده)');
+        setTitleFa('سوپرگروه تأمین‌کنندگان تجهیزات سلامت (شبیه‌سازی‌شده)');
       } else if (lower.includes('group') || lower.includes('joinchat') || lower.includes('+')) {
         setPeerType('group');
         setIsPublic(false);
@@ -70,7 +70,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
       setIsResolving(false);
       setResolvedBanner(
         isFa
-          ? 'تحلیل شبیه‌سازی‌شده فرانت‌اند انجام شد. توجه: در محیط عملیاتی، نوع نهایی همتای تلگرام (Peer Type) و رابطه گروه گفتگوی متصل منحصراً توسط بک‌اند تلگرام (MTProto) تعیین می‌گردد.'
+          ? 'بررسی آزمایشی انجام شد. نوع و دسترسی این منبع شبیه‌سازی شده است و اتصال واقعی به تلگرام برقرار نمی‌شود.'
           : 'Simulated frontend resolution complete. Note: In production, the authoritative peer type and linked discussion relationship are determined by the Telegram backend.'
       );
     }, 450);
@@ -106,7 +106,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
               hasLinkedDiscussion: true,
               discussionUsername: discussionUsername.trim() || '@linked_discussion_sample',
               discussionTitleFa:
-                discussionTitleFa.trim() || 'گروه گفتگوی متصل (رابطه کانال)',
+                discussionTitleFa.trim() || 'گروه گفت‌وگوی متصل (رابطه کانال)',
               discussionTitleEn: 'Linked Discussion Group Relationship',
               memberCount: 820,
               autoSyncReplies: true,
@@ -129,12 +129,12 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
         <div className="leading-relaxed">
           <strong className="font-extrabold block">
             {isFa
-              ? 'تفکیک شبیه‌سازی فرانت‌اند از دسترسی واقعی تلگرام (Backend Resolution)'
+              ? 'این صفحه پیش‌نمایش آزمایشی است'
               : 'Distinction Between Simulated Resolution & Real Telegram Backend Access'}
           </strong>
           <span>
             {isFa
-              ? 'در این پیش‌نمایش فرانت‌اند، تشخیص نوع منبع به صورت شبیه‌سازی‌شده انجام می‌شود. در معماری نهایی پرسو، بک‌اند تلگرام مسئول تشخیص قطعی نوع همتا (گروه، سوپرگروه، فروم یا کانال انتشار) و استخراج رابطه گروه تبادل نظر متصل (Linked Discussion Relationship) است.'
+              ? 'نوع منبع و وضعیت دسترسی در این صفحه شبیه‌سازی می‌شود. برای اتصال واقعی به تلگرام، به فضای کاری اصلی برگردید.'
               : 'This frontend prototype simulates peer resolution. The backend ultimately determines the actual Telegram peer type and linked discussion relationship.'}
           </span>
         </div>
@@ -151,7 +151,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
             </h1>
             <p className="text-xs text-[#718780]">
               {isFa
-                ? 'پشتیبانی از گروه، سوپرگروه، فروم و کانال انتشار به همراه رابطه گروه گفتگوی متصل'
+                ? 'پشتیبانی از گروه، سوپرگروه، فروم و کانال انتشار به همراه رابطه گروه گفت‌وگوی متصل'
                 : 'Supports Group, Supergroup, Forum, and Broadcast Channel with Linked Discussion relationship'}
             </p>
           </div>
@@ -162,7 +162,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
           <div>
             <label className="block text-xs font-bold text-[#263D38] mb-1">
               {isFa
-                ? 'شناسه کاربری (@username) یا لینک دعوت تلگرام (t.me/...) *'
+                ? 'نام کاربری یا پیوند دعوت تلگرام *'
                 : 'Telegram Username (@username) or URL (t.me/...) *'}
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -231,7 +231,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
           <div>
             <label className="block text-xs font-bold text-[#263D38] mb-1.5">
               {isFa
-                ? 'نوع منبع تشخیص‌داده‌شده (۴ نوع همتای استاندارد تلگرام):'
+                ? 'نوع منبع در پیش‌نمایش:'
                 : 'Detected Telegram Peer Type (4 Standard Peer Types):'}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -269,8 +269,8 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
                 onChange={(e) => setIsPublic(e.target.value === 'public')}
                 className="w-full h-8 px-2 rounded-lg bg-white border border-[#E1EBE5] text-xs font-bold text-[#263D38]"
               >
-                <option value="public">{isFa ? 'عمومی (Public)' : 'Public'}</option>
-                <option value="private">{isFa ? 'خصوصی (Private Invite)' : 'Private'}</option>
+                <option value="public">{isFa ? 'عمومی' : 'Public'}</option>
+                <option value="private">{isFa ? 'خصوصی' : 'Private'}</option>
               </select>
             </div>
 
@@ -284,10 +284,10 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
                 className="w-full h-8 px-2 rounded-lg bg-white border border-[#E1EBE5] text-xs font-bold text-[#263D38]"
               >
                 <option value="verified">
-                  {isFa ? 'دسترسی تاییدشده (شبیه‌سازی)' : 'Verified Access (Simulated)'}
+                  {isFa ? 'دسترسی تأییدشده (شبیه‌سازی)' : 'Verified Access (Simulated)'}
                 </option>
                 <option value="pending_join">
-                  {isFa ? 'نیازمند تایید عضویت' : 'Pending Join Approval'}
+                  {isFa ? 'نیازمند تأیید عضویت' : 'Pending Join Approval'}
                 </option>
               </select>
             </div>
@@ -302,10 +302,10 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
                 className="w-full h-8 px-2 rounded-lg bg-white border border-[#E1EBE5] text-xs font-bold text-[#263D38]"
               >
                 <option value="active">
-                  {isFa ? 'فعال — پایش خودکار پیام‌ها' : 'Active — Live Parsing'}
+                  {isFa ? 'فعال در پیش‌نمایش' : 'Active — Live Parsing'}
                 </option>
                 <option value="paused">
-                  {isFa ? 'متوقف — ذخیره بدون پایش' : 'Paused'}
+                  {isFa ? 'متوقف در پیش‌نمایش' : 'Paused'}
                 </option>
               </select>
             </div>
@@ -319,7 +319,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
                   <Link2 className="w-4 h-4 text-[#477D72]" />
                   <span className="text-xs font-extrabold text-[#263D38]">
                     {isFa
-                      ? 'رابطه گروه گفتگوی متصل به کانال انتشار (Linked Discussion Relationship)'
+                      ? 'گروه گفت‌وگوی متصل به کانال'
                       : 'Linked Discussion Group Relationship'}
                   </span>
                 </div>
@@ -336,7 +336,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
 
               <p className="text-[11px] text-[#718780]">
                 {isFa
-                  ? 'گروه گفتگوی متصل یک نوع همتای مجزا نیست، بلکه به عنوان یک رابطه (Relationship) متصل به کانال انتشار جهت پایش کامنت‌ها و پاسخ‌های فروشندگان ثبت می‌شود.'
+                  ? 'اگر کانال گروه گفت‌وگوی جداگانه دارد، مشخصات آن را وارد کنید. نظرها و پاسخ‌های کانال در این گروه قرار می‌گیرند.'
                   : 'A linked discussion group is represented as a relationship attached to this broadcast channel rather than a separate peer type.'}
               </p>
 
@@ -344,7 +344,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="block text-[11px] font-bold text-[#263D38] mb-1">
-                      {isFa ? 'شناسه گروه گفتگوی متصل:' : 'Linked Discussion Username:'}
+                      {isFa ? 'شناسه گروه گفت‌وگوی متصل:' : 'Linked Discussion Username:'}
                     </label>
                     <input
                       type="text"
@@ -356,7 +356,7 @@ export const AddTelegramSourcePage: React.FC<AddTelegramSourcePageProps> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-[#263D38] mb-1">
-                      {isFa ? 'عنوان گروه گفتگوی متصل:' : 'Linked Discussion Title:'}
+                      {isFa ? 'عنوان گروه گفت‌وگوی متصل:' : 'Linked Discussion Title:'}
                     </label>
                     <input
                       type="text"

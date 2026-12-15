@@ -1,3 +1,6 @@
+import { OfferDetails } from "./OfferDetails";
+import { Dialog } from "./Dialog";
+import { SourceCrawlPanel } from "./SourceCrawlPanel";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -7,11 +10,16 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  ExternalLink,
   Globe2,
+  Laptop,
+  Layers,
   LoaderCircle,
   LogOut,
   MessageCircle,
+  Moon,
   Pause,
+  Play,
   Plus,
   Radio,
   RefreshCw,
@@ -20,28 +28,49 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Trash2,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import {
   ApiClient,
   ApiError,
   type Offer,
+  type ScoredOffer,
   type Source,
   type SourceAssignments,
 } from "../api/client";
 import { useResource } from "./useResource";
+import { useTheme } from "../theme/ThemeContext";
 import "./live.css";
 import { AccountPanel } from "./AccountPanel";
+import { ComparisonModal } from "./ComparisonModal";
+import { PersopLogo } from "../components/PersopLogo";
+import {
+  categories,
+  sourceTypes,
+  ingestionStatuses,
+  accessTypes,
+  conversationStates,
+  messageStatuses,
+  missingFields,
+  priceBases,
+  conditions,
+  translateError,
+  inboxSections,
+  type InboxSection,
+  normalizePersian,
+} from "./translations";
 
 type Tab = "offers" | "interests" | "sources" | "conversations" | "settings";
 const tabs: { id: Tab; fa: string; en: string; icon: typeof Activity }[] = [
-  { id: "offers", fa: "پیشنهادهای سلامت", en: "Healthcare offers", icon: Activity },
-  { id: "interests", fa: "پایش محصولات", en: "Product interests", icon: Bookmark },
-  { id: "sources", fa: "منابع سلامت", en: "Healthcare sources", icon: Radio },
+  { id: "offers", fa: "پیشنهادها", en: "Offers", icon: Activity },
+  { id: "interests", fa: "نشان‌ها", en: "Bookmarks", icon: Bookmark },
+  { id: "sources", fa: "منابع", en: "Sources", icon: Radio },
   {
     id: "conversations",
-    fa: "گفتگوها",
+    fa: "گفت‌وگوها",
     en: "Conversations",
     icon: MessageCircle,
   },
@@ -53,6 +82,11 @@ function route() {
     tab: (tabs.find((t) => t.id === params.get("tab"))?.id || "offers") as Tab,
     product: params.get("product") || "",
     conversation: params.get("conversation") || "",
+    q: params.get("q") || "",
+    category: params.get("category") || "",
+    sort: params.get("sort") || "",
+    savedOnly: params.get("saved_only") === "1",
+    inbox: (params.get("inbox") || "all") as InboxSection,
   };
 }
 function useRoute() {
@@ -65,20 +99,17 @@ function useRoute() {
   return [
     current,
     (tab: Tab, extra: Record<string, string> = {}) => {
-      location.hash = new URLSearchParams({ tab, ...extra }).toString();
+      const p = new URLSearchParams({ tab });
+      for (const [k, v] of Object.entries(extra)) {
+        if (v) p.set(k, v);
+      }
+      location.hash = p.toString();
     },
   ] as const;
 }
-const conditions: Record<string, [string, string]> = {
-  new: ["نو", "New"],
-  like_new: ["در حد نو", "Like new"],
-  used_good: ["کارکرده تمیز", "Used, good"],
-  used_fair: ["کارکرده", "Used"],
-  used_poor: ["نیازمند بررسی", "Needs review"],
-  unknown: ["وضعیت نامشخص", "Condition unknown"],
-};
 
 export function LiveApp() {
+  const { theme, resolvedTheme, cycleTheme } = useTheme();
   const [lang, setLang] = useState<"fa" | "en">(() =>
     localStorage.getItem("perso.language") === "en" ? "en" : "fa",
   );
@@ -93,8 +124,21 @@ export function LiveApp() {
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("best_offer");
+  const [noticeFailed, setNoticeFailed] = useState(false);
+  const [search, setSearch] = useState(() => current.q);
+  const [debouncedSearch, setDebouncedSearch] = useState(() => current.q);
+  const [categoryFilter, setCategoryFilter] = useState(() => current.category);
+  const [catalogCategory, setCatalogCategory] = useState("");
+  const [savedOnly, setSavedOnly] = useState(() => current.savedOnly);
+  const [inboxTab, setInboxTab] = useState<InboxSection>(() => current.inbox);
+  const [comparingOffers, setComparingOffers] = useState<ScoredOffer[] | null>(
+    null,
+  );
+  const [adminCreateOpen, setAdminCreateOpen] = useState(false);
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
+  const [deleteProductID, setDeleteProductID] = useState<string | null>(null);
+  const [interestSaving, setInterestSaving] = useState<string | null>(null);
+  const [sort, setSort] = useState(() => current.sort || "best_offer");
   const [offset, setOffset] = useState(0);
   const [address, setAddress] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<Source | null>(null);
@@ -111,8 +155,27 @@ export function LiveApp() {
   const [assignmentLoading, setAssignmentLoading] = useState<string | null>(
     null,
   );
-  const [catalogDraft, setCatalogDraft] = useState({ name: "", category: "", unit: "", pack_size: "", prescription_required: false, expiry_required: false });
-  const [interestDrafts, setInterestDrafts] = useState<Record<string, { max_price_amount: string; min_quantity: string; preferred_city: string }>>({});
+  const [catalogDraft, setCatalogDraft] = useState({
+    name: "",
+    category: "",
+    unit: "",
+    pack_size: "",
+    prescription_required: false,
+    expiry_required: false,
+  });
+  const [interestDrafts, setInterestDrafts] = useState<
+    Record<
+      string,
+      { max_price_amount: string; min_quantity: string; preferred_city: string }
+    >
+  >({});
+  const [catalogOffset, setCatalogOffset] = useState(0);
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [debouncedCatalogSearch, setDebouncedCatalogSearch] = useState("");
+  const [convOffset, setConvOffset] = useState(0);
+  const [knownProducts, setKnownProducts] = useState<Record<string, string>>(
+    {},
+  );
   useEffect(() => {
     if (!confirmDelete) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -162,7 +225,69 @@ export function LiveApp() {
     session.value?.data.user?.preferences.language,
     session.value?.data.user?.preferences.default_sort,
   ]);
-  const products = useResource(() => api.products(), [api, version], ready);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setOffset(0);
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCatalogSearch(catalogSearch);
+      setCatalogOffset(0);
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [catalogSearch]);
+
+  useEffect(() => {
+    const extra: Record<string, string> = {};
+    if (debouncedSearch.trim()) extra.q = debouncedSearch.trim();
+    if (categoryFilter) extra.category = categoryFilter;
+    if (sort && sort !== "best_offer") extra.sort = sort;
+    if (current.product) extra.product = current.product;
+    if (current.conversation) extra.conversation = current.conversation;
+    if (savedOnly) extra.saved_only = "1";
+    if (inboxTab && inboxTab !== "all") extra.inbox = inboxTab;
+    navigate(current.tab, extra);
+  }, [
+    debouncedSearch,
+    categoryFilter,
+    sort,
+    current.product,
+    current.conversation,
+    savedOnly,
+    inboxTab,
+    current.tab,
+  ]);
+
+  const products = useResource(
+    () =>
+      api.products(
+        new URLSearchParams({
+          limit: "20",
+          offset: String(catalogOffset),
+          ...(debouncedCatalogSearch.trim()
+            ? { search: debouncedCatalogSearch.trim() }
+            : {}),
+          ...(catalogCategory ? { category: catalogCategory } : {}),
+        }),
+      ),
+    [api, version, catalogOffset, debouncedCatalogSearch, catalogCategory],
+    ready,
+  );
+  useEffect(() => {
+    if (products.value?.data) {
+      setKnownProducts((prev) => {
+        const next = { ...prev };
+        for (const p of products.value!.data) {
+          next[p.id] = p.name;
+        }
+        return next;
+      });
+    }
+  }, [products.value?.data]);
   const interests = useResource(() => api.interests(), [api, version], ready);
   const sources = useResource(() => api.sources(), [api, version], marketplace);
   const gateway = useResource(
@@ -176,22 +301,41 @@ export function LiveApp() {
     ready && canAssignSources && current.tab === "sources",
   );
   const conversations = useResource(
-    () => api.conversations(),
-    [api, version],
+    () =>
+      api.conversations(
+        new URLSearchParams({
+          limit: "20",
+          offset: String(convOffset),
+        }),
+      ),
+    [api, version, convOffset],
     marketplace && current.tab === "conversations",
   );
   const offers = useResource(
-    () =>
-      api.offers(
+    () => {
+      const q =
+        normalizePersian(debouncedSearch.trim()) || debouncedSearch.trim();
+      return api.offers(
         new URLSearchParams({
           sort_by: sort,
           with_scores: "true",
           limit: "20",
           offset: String(offset),
           ...(current.product ? { product_id: current.product } : {}),
+          ...(q ? { search: q } : {}),
+          ...(categoryFilter ? { category: categoryFilter } : {}),
         }),
-      ),
-    [api, sort, offset, current.product, version],
+      );
+    },
+    [
+      api,
+      sort,
+      offset,
+      current.product,
+      version,
+      debouncedSearch,
+      categoryFilter,
+    ],
     marketplace && current.tab === "offers",
   );
   const details = useResource(
@@ -252,17 +396,7 @@ export function LiveApp() {
       setPassword("");
       setAuthVersion((v) => v + 1);
     } catch (e) {
-      setAuthError(
-        e instanceof ApiError && e.status === 401
-          ? t(
-              "نام کاربری یا رمز عبور معتبر نیست.",
-              "Invalid username or password.",
-            )
-          : t(
-              "اتصال به سرور برقرار نشد. دوباره تلاش کنید.",
-              "Could not reach the server. Please retry.",
-            ),
-      );
+      setAuthError(translateError(e, fa));
     } finally {
       setConnecting(false);
     }
@@ -270,16 +404,14 @@ export function LiveApp() {
   async function mutate(action: () => Promise<unknown>, success: string) {
     setBusy(true);
     setNotice("");
+    setNoticeFailed(false);
     try {
       await action();
       setNotice(success);
       setVersion((v) => v + 1);
     } catch (e) {
-      setNotice(
-        e instanceof Error
-          ? e.message
-          : t("عملیات انجام نشد.", "Action failed."),
-      );
+      setNoticeFailed(true);
+      setNotice(translateError(e, fa));
     } finally {
       setBusy(false);
     }
@@ -295,7 +427,8 @@ export function LiveApp() {
       await api.logout();
       signedOut();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Sign out failed");
+      setNoticeFailed(true);
+      setNotice(translateError(e, fa));
     }
   }
   async function toggleLanguage() {
@@ -312,21 +445,15 @@ export function LiveApp() {
       setLang(language);
       await session.refresh();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Language update failed");
+      setNoticeFailed(true);
+      setNotice(translateError(e, fa));
     }
   }
   const errorBox = (error: Error | null, retry?: () => void) =>
     error ? (
       <div className="live-alert" role="alert">
         <CircleHelp size={19} />
-        <span>
-          {error instanceof ApiError && error.status === 401
-            ? t(
-                "دسترسی پایان یافته است. دوباره وارد شوید.",
-                "Access has expired. Sign in again.",
-              )
-            : error.message}
-        </span>
+        <span>{translateError(error, fa)}</span>
         {retry && <button onClick={retry}>{t("تلاش مجدد", "Retry")}</button>}
       </div>
     ) : null;
@@ -342,34 +469,92 @@ export function LiveApp() {
       {action}
     </div>
   );
-  const catalog = products.value?.data || [];
   const interestList = interests.value?.data || [];
-  const productName = (id?: string | null) =>
-    catalog.find((p) => p.id === id)?.name || t("محصول", "Product");
   const isInterested = (id: string) =>
     interestList.some((i) => i.product_id === id);
-  const interestFor = (id: string) => interestList.find((i) => i.product_id === id);
+  const hasOfferFilters = !!(
+    search.trim() ||
+    categoryFilter ||
+    current.product
+  );
+  function clearOfferFilters() {
+    setSearch("");
+    setCategoryFilter("");
+    setOffset(0);
+    navigate("offers");
+  }
+  const interestFor = (id: string) =>
+    interestList.find((i) => i.product_id === id);
+  const pickerCatalog = products.value?.data || [];
+  const catalog = interestList.flatMap((interest) => {
+    const product =
+      pickerCatalog.find((p) => p.id === interest.product_id) ||
+      interest.product;
+    return product ? [product] : [];
+  });
+  const productName = (id?: string | null) =>
+    (id && (catalog.find((p) => p.id === id)?.name || knownProducts[id])) ||
+    t("محصول", "Product");
   function toggleInterest(id: string) {
     const existing = interestList.find((i) => i.product_id === id);
     void mutate(
       () => (existing ? api.removeInterest(existing.id) : api.addInterest(id)),
       existing
-        ? t("علاقه‌مندی حذف شد.", "Interest removed.")
-        : t("علاقه‌مندی ذخیره شد.", "Interest saved."),
+        ? t("نشان حذف شد.", "Interest removed.")
+        : t("نشان ذخیره شد.", "Interest saved."),
+    );
+  }
+  function removeInterest(productID: string) {
+    const interest = interestFor(productID);
+    if (!interest) return;
+    void mutate(
+      () => api.removeInterest(interest.id),
+      t("نشان حذف شد.", "Product removed from watch list."),
     );
   }
   function saveInterestFilters(productID: string) {
     const interest = interestFor(productID);
     const draft = interestDrafts[productID];
     if (!interest || !draft) return;
+    setInterestSaving(productID);
     void mutate(
-      () => api.updateInterest(interest.id, {
-        max_price_amount: draft.max_price_amount ? Number(draft.max_price_amount) : null,
-        min_quantity: draft.min_quantity ? Number(draft.min_quantity) : null,
-        preferred_city: draft.preferred_city,
-      }),
-      t("فیلتر علاقه‌مندی ذخیره شد.", "Interest filters saved."),
+      async () => {
+        try {
+          await api.updateInterest(interest.id, {
+            max_price_amount: draft.max_price_amount
+              ? Number(draft.max_price_amount)
+              : null,
+            min_quantity: draft.min_quantity
+              ? Number(draft.min_quantity)
+              : null,
+            preferred_city: draft.preferred_city,
+          });
+        } finally {
+          setInterestSaving(null);
+        }
+      },
+      t("فیلترهای نشان ذخیره شد.", "Interest filters saved."),
     );
+  }
+  function openComparison(row: ScoredOffer) {
+    const pId = row.offer.product_id;
+    const allLoaded = offers.value?.data || [];
+    let matches = pId
+      ? allLoaded.filter((r) => r.offer.product_id === pId)
+      : [];
+    if (matches.length < 2) {
+      matches = allLoaded.filter(
+        (r) =>
+          r.offer.id === row.offer.id ||
+          (row.offer.product?.category &&
+            r.offer.product?.category === row.offer.product.category) ||
+          (row.offer.brand && r.offer.brand === row.offer.brand),
+      );
+    }
+    if (!matches.some((m) => m.offer.id === row.offer.id)) {
+      matches.unshift(row);
+    }
+    setComparingOffers(matches.slice(0, 4));
   }
   function createCatalogProduct(event: React.FormEvent) {
     event.preventDefault();
@@ -379,13 +564,27 @@ export function LiveApp() {
           name: catalogDraft.name.trim(),
           category: catalogDraft.category.trim(),
           unit: catalogDraft.unit.trim(),
-          ...(catalogDraft.pack_size ? { pack_size: Number(catalogDraft.pack_size) } : {}),
+          ...(catalogDraft.pack_size
+            ? { pack_size: Number(catalogDraft.pack_size) }
+            : {}),
           prescription_required: catalogDraft.prescription_required,
           expiry_required: catalogDraft.expiry_required,
         });
-        setCatalogDraft({ name: "", category: "", unit: "", pack_size: "", prescription_required: false, expiry_required: false });
+        setAdminCreateOpen(false);
+        setProductPickerOpen(true);
+        setCatalogSearch("");
+        setCatalogCategory("");
+        setCatalogOffset(0);
+        setCatalogDraft({
+          name: "",
+          category: "",
+          unit: "",
+          pack_size: "",
+          prescription_required: false,
+          expiry_required: false,
+        });
       },
-      t("محصول سلامت به کاتالوگ اضافه شد.", "Healthcare product added to catalog."),
+      t("محصول اضافه شد.", "Product added."),
     );
   }
   async function toggleAssignments(sourceID: string) {
@@ -407,7 +606,8 @@ export function LiveApp() {
         [sourceID]: result.data.buyer_ids,
       }));
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not load assignments");
+      setNoticeFailed(true);
+      setNotice(translateError(e, fa));
     } finally {
       setAssignmentLoading(null);
     }
@@ -452,41 +652,46 @@ export function LiveApp() {
   if (!ready)
     return (
       <div className="live-app live-login" dir={fa ? "rtl" : "ltr"}>
+        <nav
+          className="live-login-tools"
+          aria-label={t("گزینه‌های نمایش", "Display options")}
+        >
+          <button
+            type="button"
+            data-testid="login-theme-toggle"
+            onClick={cycleTheme}
+            aria-label={
+              fa
+                ? `تغییر حالت نمایش؛ فعلی: ${theme === "system" ? "خودکار" : theme === "dark" ? "تیره" : "روشن"}`
+                : `Change theme; current: ${theme}`
+            }
+            title={
+              fa
+                ? `حالت نمایش: ${theme === "system" ? "سیستم" : theme === "dark" ? "تیره" : "روشن"}`
+                : `Theme: ${theme === "system" ? "System" : theme === "dark" ? "Dark" : "Light"}`
+            }
+          >
+            {theme === "system" ? (
+              <Laptop size={17} />
+            ) : resolvedTheme === "dark" ? (
+              <Moon size={17} />
+            ) : (
+              <Sun size={17} />
+            )}
+          </button>
+          <button type="button" onClick={() => void toggleLanguage()}>
+            <Globe2 size={17} /> {fa ? "English" : "فارسی"}
+          </button>
+          <a href="?mode=demo">{t("پیش‌نمایش", "Preview")}</a>
+        </nav>
         <div className="live-login-art">
           <div className="live-brand">
-            <span className="live-logo">
-              <Activity />
-            </span>
-            <strong>{t("پرسو", "Perso")}</strong>
+            <PersopLogo showWordmark={false} />
           </div>
-          <h1>
-            {t("بازار را روشن‌تر ببین.", "A clearer view of your market.")}
-          </h1>
-          <p>
-            {t(
-              "پیشنهادهای تلگرام، قیمت‌های قابل مقایسه و علاقه‌مندی‌های شما؛ در یک فضای منظم.",
-              "Telegram offers, comparable prices and your interests, in one focused workspace.",
-            )}
-          </p>
-          <div className="live-login-note">
-            <ShieldCheck />
-            <span>
-              {t(
-                "فضای کاری خصوصی · پایش خرید",
-                "Private workspace · Purchase monitoring",
-              )}
-            </span>
-          </div>
+          <h1>{t("تلگرام تو، به سبک تو", "Your Telegram, Your Way")}</h1>
         </div>
         <form className="live-login-form" onSubmit={connect}>
-          <div className="live-eyebrow">PERSO WORKSPACE</div>
-          <h2>{t("ورود به فضای کاری", "Open your workspace")}</h2>
-          <p>
-            {t(
-              "با نام کاربری و رمز عبور خود وارد شوید.",
-              "Sign in with your personal username and password.",
-            )}
-          </p>
+          <h2>{t("ورود به فضای کاربری", "Log in")}</h2>
           <label htmlFor="username">{t("نام کاربری", "Username")}</label>
           <input
             id="username"
@@ -511,7 +716,7 @@ export function LiveApp() {
               session.error instanceof ApiError && session.error.status === 401
             ) && (
               <p role="alert">
-                {t("ارتباط با سرور برقرار نیست.", "Cannot reach the server.")}{" "}
+                {translateError(session.error, fa)}{" "}
                 <button type="button" onClick={() => void session.refresh()}>
                   {t("تلاش مجدد", "Retry")}
                 </button>
@@ -523,21 +728,13 @@ export function LiveApp() {
             </p>
           )}
           <button className="live-primary" disabled={connecting} type="submit">
-            {connecting ? (
-              <LoaderCircle className="live-spin" />
-            ) : (
-              <ArrowLeft size={18} />
-            )}{" "}
-            {t("ورود امن", "Connect securely")}
+            {connecting && (
+              <LoaderCircle className="live-spin" aria-hidden="true" />
+            )}
+            {connecting
+              ? t("در حال ورود…", "Logging in…")
+              : t("ورود", "Log in")}
           </button>
-          <div className="live-login-links">
-            <button type="button" onClick={() => void toggleLanguage()}>
-              <Globe2 size={17} /> {fa ? "English" : "فارسی"}
-            </button>
-            <a href="?mode=demo">
-              {t("دیدن پیش‌نمایش نمونه", "Explore sample preview")}
-            </a>
-          </div>
         </form>
       </div>
     );
@@ -545,27 +742,72 @@ export function LiveApp() {
     <div className="live-app" dir={fa ? "rtl" : "ltr"}>
       <header className="live-header">
         <a href="#tab=offers" className="live-brand">
-          <span className="live-logo">
-            <Activity size={23} />
-          </span>
-          <strong>{t("پرسو", "Perso")}</strong>
-          <span className="live-header-label">
-            {t("دستیار پایش بازار", "Market monitoring")}
-          </span>
+          <PersopLogo />
         </a>
         <div className="live-header-actions">
+          {(offers.isRefreshing ||
+            products.isRefreshing ||
+            conversations.isRefreshing) && (
+            <span className="live-updating-indicator">
+              <LoaderCircle size={13} className="live-spin" />
+              {t("در حال به‌روزرسانی…", "Updating…")}
+            </span>
+          )}
           <span
-            className={`live-status ${gateway.value?.data.connected ? "is-connected" : ""}`}
+            role="status"
+            aria-label={
+              !canAssignSources || gateway.value?.data.connected
+                ? undefined
+                : t(
+                    "اتصال تلگرام؛ نیاز به بررسی",
+                    "Telegram connection; needs attention",
+                  )
+            }
+            title={
+              !canAssignSources || gateway.value?.data.connected
+                ? undefined
+                : t("نیاز به بررسی", "Needs attention")
+            }
+            className={`live-status ${!canAssignSources ? "is-buyer" : gateway.value?.data.connected ? "is-connected" : "is-warning"}`}
           >
-            <span />
-            {!marketplace
-              ? t("حساب خریدار", "Buyer account")
-              : gateway.value?.data.mock
-                ? t("اتصال آزمایشی", "Mock connection")
-                : gateway.value?.data.connected
-                  ? t("تلگرام متصل", "Telegram connected")
-                  : t("اتصال تلگرام بررسی شود", "Check Telegram connection")}
+            {!canAssignSources || gateway.value?.data.connected ? (
+              <span className="live-status-dot" aria-hidden="true" />
+            ) : (
+              <TriangleAlert size={13} aria-hidden="true" />
+            )}
+            <span className="live-status-label">
+              {!canAssignSources
+                ? t("حساب خریدار", "Buyer account")
+                : gateway.value?.data.mock
+                  ? t("اتصال آزمایشی", "Mock connection")
+                  : gateway.value?.data.connected
+                    ? t("تلگرام متصل", "Telegram connected")
+                    : t("اتصال تلگرام", "Telegram connection")}
+            </span>
           </span>
+          <button
+            className="live-icon"
+            data-testid="live-header-theme-toggle"
+            aria-label={
+              fa
+                ? `تغییر حالت نمایش (حالت فعلی: ${theme === "system" ? "هماهنگ با سیستم" : theme === "dark" ? "تیره" : "روشن"})`
+                : `Toggle theme (current: ${theme})`
+            }
+            title={
+              fa
+                ? `حالت نمایش: ${theme === "system" ? "سیستم" : theme === "dark" ? "تیره" : "روشن"}`
+                : `Theme: ${theme === "system" ? "System" : theme === "dark" ? "Dark" : "Light"}`
+            }
+            onClick={cycleTheme}
+          >
+            {theme === "system" ? (
+              <Laptop size={20} />
+            ) : resolvedTheme === "dark" ? (
+              <Moon size={20} />
+            ) : (
+              <Sun size={20} />
+            )}
+          </button>
           <button
             className="live-icon"
             aria-label={t("تغییر زبان", "Change language")}
@@ -575,7 +817,7 @@ export function LiveApp() {
           </button>
           <button
             className="live-icon"
-            aria-label={t("خروج", "Sign out")}
+            aria-label={t("خروج از حساب", "Sign out")}
             onClick={logout}
           >
             <LogOut size={20} />
@@ -583,7 +825,6 @@ export function LiveApp() {
         </div>
       </header>
       <aside className="live-sidebar">
-        <p className="live-eyebrow">WORKSPACE</p>
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -599,22 +840,12 @@ export function LiveApp() {
             )}
           </button>
         ))}
-        <div className="live-sidebar-note">
-          <ShieldCheck size={22} />
-          <p>
-            {t(
-              "داده‌های نمونه و واقعی از هم جدا هستند.",
-              "Sample and live workspaces stay separate.",
-            )}
-          </p>
-        </div>
       </aside>
-      <main className="live-main">
+      <main
+        className={`live-main ${current.tab === "settings" ? "live-main-settings" : ""}`}
+      >
         <div className="live-page-heading">
           <div>
-            <p className="live-eyebrow">
-              {t("فضای کاری شما", "YOUR WORKSPACE")}
-            </p>
             <h1>{fa ? title.fa : title.en}</h1>
           </div>
           <button
@@ -634,7 +865,10 @@ export function LiveApp() {
           </div>
         )}
         {notice && (
-          <div className="live-notice" role="status">
+          <div
+            className={noticeFailed ? "live-alert" : "live-notice"}
+            role={noticeFailed ? "alert" : "status"}
+          >
             <span>{notice}</span>
             <button
               className="live-icon"
@@ -657,38 +891,22 @@ export function LiveApp() {
             )}
             {current.tab === "offers" && marketplace && (
               <>
-                <section className="live-hero">
-                  <div>
-                    <span className="live-pill">
-                      <Sparkles size={14} />
-                      {t("پیشنهادهای قابل پیگیری", "TRACEABLE OPPORTUNITIES")}
-                    </span>
-                    <h2>
-                      {t(
-                        "قیمت بهتر، با اطلاعات روشن‌تر.",
-                        "Better prices. Clearer information.",
-                      )}
-                    </h2>
-                    <p>
-                      {t(
-                        "فقط آگهی‌های پردازش‌شده از منابع شما. جزئیات و امتیاز هر پیشنهاد را بررسی کنید.",
-                        "Processed listings from your sources, with transparent details and scoring.",
-                      )}
-                    </p>
-                  </div>
-                  <div className="live-hero-stat">
-                    <span>{number(offers.value?.meta?.total || 0)}</span>
-                    <small>{t("پیشنهاد فعال", "active offers")}</small>
-                  </div>
-                </section>
+                <p className="live-result-count">
+                  {number(offers.value?.meta?.total || 0)}{" "}
+                  {t("پیشنهاد", "offers")}
+                </p>
                 <div className="live-filters">
                   <label className="live-search">
                     <Search size={18} />
                     <input
+                      id="offers-search"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder={t("جستجو در این صفحه…", "Search this page…")}
-                      aria-label={t("جستجوی پیشنهادها", "Search offers")}
+                      placeholder={t(
+                        "جست‌وجوی پیشنهادها…",
+                        "Search offers (product, brand, city)…",
+                      )}
+                      aria-label={t("جست‌وجوی پیشنهادها", "Search offers")}
                     />
                   </label>
                   <label className="live-select">
@@ -713,6 +931,24 @@ export function LiveApp() {
                       ))}
                     </select>
                   </label>
+                  <select
+                    className="live-category-select"
+                    aria-label={t("دسته‌بندی", "Category")}
+                    value={categoryFilter}
+                    onChange={(e) => {
+                      setCategoryFilter(e.target.value);
+                      setOffset(0);
+                    }}
+                  >
+                    <option value="">
+                      {t("همه دسته‌ها", "All categories")}
+                    </option>
+                    {Object.entries(categories).map(([k, [faName, enName]]) => (
+                      <option key={k} value={k}>
+                        {fa ? faName : enName}
+                      </option>
+                    ))}
+                  </select>
                   <select
                     className="live-sort"
                     aria-label={t("مرتب‌سازی", "Sort")}
@@ -776,133 +1012,245 @@ export function LiveApp() {
                     {t("در حال دریافت پیشنهادها…", "Loading offers…")}
                   </div>
                 )}
+                {debouncedSearch.trim() && (
+                  <div className="live-search-feedback">
+                    <span>
+                      {t(
+                        `${number(offers.value?.meta?.total ?? offers.value?.data.length ?? 0)} پیشنهاد برای «${debouncedSearch}»`,
+                        `${number(offers.value?.meta?.total ?? offers.value?.data.length ?? 0)} offers for “${debouncedSearch}”`,
+                      )}
+                    </span>
+                    <button
+                      className="live-secondary"
+                      type="button"
+                      onClick={() => {
+                        setSearch("");
+                        setDebouncedSearch("");
+                      }}
+                    >
+                      {t("پاک کردن جست‌وجو", "Clear search")}
+                    </button>
+                  </div>
+                )}
                 <div className="live-offer-grid">
-                  {(offers.value?.data || [])
-                    .filter(
-                      (row) =>
-                        !search ||
-                        `${row.offer.product?.name} ${row.offer.brand} ${row.offer.model} ${row.offer.seller_city}`
-                          .toLowerCase()
-                          .includes(search.toLowerCase()),
-                    )
-                    .map((row) => (
-                      <article className="live-offer" key={row.offer.id}>
-                        <div className="live-offer-top">
-                          <span className="live-offer-icon">
-                            <Activity size={21} />
-                          </span>
-                          <div>
-                            <h3>
-                              {row.offer.product?.name ||
-                                `${row.offer.brand || ""} ${row.offer.model || t("کالای شناسایی‌نشده", "Unmatched listing")}`}
-                            </h3>
-                            <p>
-                              {row.offer.brand} ·{" "}
-                              {t(
-                                ...(conditions[row.offer.condition] ||
-                                  conditions.unknown),
-                              )}
-                            </p>
-                          </div>
-                          {row.offer.product_id && (
-                            <button
-                              data-testid={`interest-toggle-${row.offer.product_id}`}
-                              disabled={busy}
-                              className={`live-icon ${isInterested(row.offer.product_id) ? "saved" : ""}`}
-                              aria-label={t(
-                                "ذخیره علاقه‌مندی",
-                                "Toggle interest",
-                              )}
-                              onClick={() =>
-                                toggleInterest(row.offer.product_id!)
+                  {(offers.value?.data || []).map((row) => (
+                    <article className="live-offer" key={row.offer.id}>
+                      <div className="live-offer-top">
+                        <span className="live-offer-icon">
+                          <Activity size={21} />
+                        </span>
+                        <div>
+                          <h3>
+                            {row.offer.product?.name ||
+                              `${row.offer.brand || ""} ${row.offer.model || t("کالای شناسایی‌نشده", "Unmatched listing")}`}
+                          </h3>
+                          <p>
+                            {row.offer.brand} ·{" "}
+                            {t(
+                              ...(conditions[row.offer.condition] ||
+                                conditions.unknown),
+                            )}
+                          </p>
+                        </div>
+                        {row.offer.product_id && (
+                          <button
+                            data-testid={`interest-toggle-${row.offer.product_id}`}
+                            disabled={busy}
+                            className={`live-icon ${isInterested(row.offer.product_id) ? "saved" : ""}`}
+                            aria-label={t("تغییر نشان", "Toggle bookmark")}
+                            onClick={() =>
+                              toggleInterest(row.offer.product_id!)
+                            }
+                          >
+                            <Bookmark
+                              size={19}
+                              fill={
+                                isInterested(row.offer.product_id)
+                                  ? "currentColor"
+                                  : "none"
                               }
-                            >
-                              <Bookmark
-                                size={19}
-                                fill={
-                                  isInterested(row.offer.product_id)
-                                    ? "currentColor"
-                                    : "none"
-                                }
-                              />
-                            </button>
-                          )}
-                        </div>
-                        <div className="live-offer-price">
+                            />
+                          </button>
+                        )}
+                      </div>
+                      <div className="live-offer-price">
+                        <div>
                           <strong>{money(row.offer)}</strong>
-                          <span className="live-score">
-                            {number(
-                              Math.round(row.score_breakdown.final_score),
+                          <span className="live-price-basis">
+                            (
+                            {t(
+                              ...(priceBases[
+                                row.offer.price_basis || "unknown"
+                              ] || priceBases.unknown),
                             )}
-                            <small>/{number(100)}</small>
+                            )
                           </span>
                         </div>
-                        <div className="live-offer-meta">
-                          <span>
-                            {row.offer.seller_city ||
-                              t("شهر نامشخص", "City unknown")}
-                            {row.offer.seller_area
-                              ? ` · ${row.offer.seller_area}`
-                              : ""}
-                          </span>
-                          <span>
-                            {t("تعداد", "Qty")} {number(row.offer.quantity)}
-                          </span>
-                        </div>
-                        <div className="live-offer-footer">
-                          <time>
-                            {date(
-                              row.offer.source_published_at ||
-                                row.offer.created_at,
-                            )}
-                          </time>
+                        <span className="live-score">
+                          {number(Math.round(row.score_breakdown.final_score))}
+                          <small>/{number(100)}</small>
+                        </span>
+                      </div>
+                      <div className="live-offer-meta">
+                        <span>
+                          {row.offer.seller_city ||
+                            t("شهر نامشخص", "City unknown")}
+                          {row.offer.seller_area
+                            ? ` · ${row.offer.seller_area}`
+                            : ""}
+                        </span>
+                        <span>
+                          {t("تعداد", "Qty")} {number(row.offer.quantity)}
+                        </span>
+                      </div>
+                      <div className="live-offer-footer">
+                        <time>
+                          {date(
+                            row.offer.source_published_at ||
+                              row.offer.created_at,
+                          )}
+                        </time>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="live-secondary"
+                            onClick={() => openComparison(row)}
+                          >
+                            <Layers size={14} />
+                            {t("مقایسه", "Compare")}
+                          </button>
                           {row.offer.product_id && (
                             <button
+                              type="button"
                               onClick={() =>
                                 navigate("offers", {
                                   product: row.offer.product_id!,
                                 })
                               }
                             >
-                              {t("مقایسه", "Compare")}
-                              <ChevronLeft size={15} />
+                              {t("فیلتر این کالا", "Filter")}
+                              <ChevronLeft size={14} />
                             </button>
                           )}
                         </div>
-                        <details>
-                          <summary>
-                            {t(
-                              "چرا این امتیاز؟ · منبع آگهی",
-                              "Why this score? · Source",
+                      </div>
+                      <OfferDetails api={api} id={row.offer.id} fa={fa}>
+                        <p>{row.score_breakdown.explanation}</p>
+                        <div className="live-provenance">
+                          <div className="live-provenance-header">
+                            <strong>
+                              {row.offer.source?.title ||
+                                t(
+                                  "منبع تلگرام ثبت‌شده",
+                                  "Registered Telegram source",
+                                )}
+                            </strong>
+                            <span className="live-pill">
+                              {row.offer.source?.source_type
+                                ? t(
+                                    ...(sourceTypes[
+                                      row.offer.source.source_type
+                                    ] || [
+                                      row.offer.source.source_type,
+                                      row.offer.source.source_type,
+                                    ]),
+                                  )
+                                : t("کانال", "Channel")}
+                            </span>
+                          </div>
+                          <small dir="ltr">
+                            {row.offer.source?.username
+                              ? `@${row.offer.source.username}`
+                              : row.offer.source?.telegram_peer_id
+                                ? String(row.offer.source.telegram_peer_id)
+                                : row.offer.source_message_id}
+                          </small>
+                          <small>
+                            {t("زمان انتشار پیام", "Published at")}:{" "}
+                            {date(
+                              row.offer.source_published_at ||
+                                row.offer.created_at,
                             )}
-                          </summary>
-                          <p>{row.score_breakdown.explanation}</p>
-                          <code dir="ltr">{row.offer.source_message_id}</code>
-                          <p>
-                            {t(
-                              "امتیاز، ارزیابی قیمت و تطبیق است و تأیید فروشنده نیست.",
-                              "The score evaluates price and fit; it does not verify the seller.",
-                            )}
-                          </p>
-                        </details>
-                      </article>
-                    ))}
+                          </small>
+                          {(() => {
+                            const msgIdParts =
+                              row.offer.source_message_id.split("_");
+                            const msgNum =
+                              msgIdParts.length > 1 ? msgIdParts[1] : "";
+                            if (
+                              row.offer.source?.username &&
+                              row.offer.source?.access_type === "public" &&
+                              msgNum
+                            ) {
+                              return (
+                                <a
+                                  className="live-provenance-link"
+                                  href={`https://t.me/${row.offer.source.username}/${msgNum}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <ExternalLink size={14} />
+                                  {t(
+                                    "مشاهده در تلگرام",
+                                    "View original message in Telegram",
+                                  )}
+                                </a>
+                              );
+                            }
+                            return (
+                              <small className="live-muted">
+                                {t(
+                                  "این آگهی از یک منبع خصوصی یا گروهی بدون پیوند عمومی دریافت شده است.",
+                                  "This listing is from a private source or group; public direct link is unavailable.",
+                                )}
+                              </small>
+                            );
+                          })()}
+                        </div>
+                        <p>
+                          {t(
+                            "این امتیاز، تأیید فروشنده نیست.",
+                            "The score evaluates price and fit; it does not verify the seller.",
+                          )}
+                        </p>
+                      </OfferDetails>
+                    </article>
+                  ))}
                 </div>
                 {!offers.loading &&
                   !offers.error &&
+                  hasOfferFilters &&
+                  (offers.value?.data || []).length === 0 &&
+                  empty(
+                    t("پیشنهادی پیدا نشد", "No matching offers found"),
+                    t(
+                      "عبارت جست‌وجو را تغییر دهید یا فیلتر را پاک کنید.",
+                      "Try different search keywords or clear the filter.",
+                    ),
+                    <button
+                      className="live-secondary"
+                      type="button"
+                      onClick={clearOfferFilters}
+                    >
+                      {t("پاک کردن فیلترها", "Clear filters")}
+                    </button>,
+                  )}
+                {!offers.loading &&
+                  !offers.error &&
+                  !hasOfferFilters &&
                   offers.value?.data.length === 0 &&
                   empty(
                     t("هنوز پیشنهادی نیست", "No offers yet"),
                     t(
-                      "یک منبع تلگرام و محصول مورد علاقه اضافه کنید. پیشنهادها پس از پردازش پیام‌ها ظاهر می‌شوند.",
-                      "Add a Telegram source and a product interest. Offers appear after messages are processed.",
+                      "منابع و فیلترها را بررسی کنید.",
+                      "Check sources and filters.",
                     ),
                     <button
                       className="live-primary"
                       onClick={() => navigate("sources")}
                     >
                       <Plus size={18} />
-                      {t("افزودن منبع", "Add a source")}
+                      {t("بررسی منابع", "View sources")}
                     </button>,
                   )}
                 {(offers.value?.meta?.total || 0) > 20 && (
@@ -935,207 +1283,705 @@ export function LiveApp() {
             )}
             {current.tab === "interests" && (
               <>
-                <div className="live-section-intro">
-                  <h2>
-                    {t("دنبال چه محصولی هستید؟", "What are you looking for?")}
-                  </h2>
-                  <p>
-                    {t(
-                      "علاقه‌مندی‌ها در سرور ذخیره می‌شوند و مبنای تطبیق آگهی‌ها هستند.",
-                      "Interests are saved on the server and used to match listings.",
-                    )}
-                  </p>
-                </div>
                 {errorBox(products.error, () => void products.refresh())}
                 {errorBox(interests.error, () => void interests.refresh())}
-                {canAssignSources && (
-                  <form className="live-panel live-catalog-form" onSubmit={createCatalogProduct}>
-                    <strong>{t("افزودن محصول به کاتالوگ سلامت", "Add product to healthcare catalog")}</strong>
-                    <div className="live-input-action">
-                      <input required placeholder={t("نام محصول", "Product name")} value={catalogDraft.name} onChange={(e) => setCatalogDraft({ ...catalogDraft, name: e.target.value })} />
-                      <input required placeholder={t("دسته‌بندی", "Category")} value={catalogDraft.category} onChange={(e) => setCatalogDraft({ ...catalogDraft, category: e.target.value })} />
-                      <input placeholder={t("واحد", "Unit")} value={catalogDraft.unit} onChange={(e) => setCatalogDraft({ ...catalogDraft, unit: e.target.value })} />
-                      <input type="number" min="1" placeholder={t("تعداد بسته", "Pack size")} value={catalogDraft.pack_size} onChange={(e) => setCatalogDraft({ ...catalogDraft, pack_size: e.target.value })} />
-                      <button className="live-primary" disabled={busy} type="submit"><Plus size={17} />{t("افزودن", "Add")}</button>
+                <div className="live-bookmark-toolbar">
+                  <button
+                    className="live-primary"
+                    onClick={() => {
+                      setCatalogSearch("");
+                      setCatalogCategory("");
+                      setCatalogOffset(0);
+                      setProductPickerOpen(true);
+                    }}
+                  >
+                    <Plus size={18} />
+                    {t("افزودن محصول", "Add product")}
+                  </button>
+                  <span className="live-muted">
+                    {number(interestList.length)} {t("نشان", "bookmarks")}
+                  </span>
+                </div>
+                {canAssignSources && adminCreateOpen && (
+                  <Dialog
+                    error={noticeFailed ? notice : undefined}
+                    title={t("محصول جدید", "New product")}
+                    onClose={() => setAdminCreateOpen(false)}
+                  >
+                    <form
+                      className="live-panel live-catalog-form"
+                      onSubmit={createCatalogProduct}
+                      style={{ marginBottom: 20 }}
+                    >
+                      <div className="live-input-action">
+                        <label>
+                          {t("نام محصول", "Product name")}
+                          <input
+                            required
+                            aria-label={t("نام محصول", "Product name")}
+                            placeholder={t(
+                              "مثلاً: سرنگ ۵ میلی‌لیتری",
+                              "e.g. 5 ml syringe",
+                            )}
+                            value={catalogDraft.name}
+                            onChange={(e) =>
+                              setCatalogDraft({
+                                ...catalogDraft,
+                                name: e.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          {t("دسته‌بندی", "Category")}
+                          <input
+                            required
+                            dir="ltr"
+                            aria-label={t("دسته‌بندی", "Category")}
+                            placeholder={t(
+                              "medical_consumables",
+                              "Category (e.g. medical_consumables)",
+                            )}
+                            value={catalogDraft.category}
+                            onChange={(e) =>
+                              setCatalogDraft({
+                                ...catalogDraft,
+                                category: e.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          {t("واحد بسته‌بندی", "Packaging unit")}
+                          <input
+                            aria-label={t("واحد بسته‌بندی", "Packaging unit")}
+                            placeholder={t(
+                              "مثلاً: جعبه",
+                              "Packaging unit (e.g. box)",
+                            )}
+                            value={catalogDraft.unit}
+                            onChange={(e) =>
+                              setCatalogDraft({
+                                ...catalogDraft,
+                                unit: e.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          {t("تعداد در هر بسته", "Pack size")}
+                          <input
+                            type="number"
+                            min="1"
+                            aria-label={t(
+                              "تعداد در هر بسته (عدد)",
+                              "Pack size (units)",
+                            )}
+                            placeholder={t(
+                              "تعداد در هر بسته (عدد)",
+                              "Pack size (units)",
+                            )}
+                            value={catalogDraft.pack_size}
+                            onChange={(e) =>
+                              setCatalogDraft({
+                                ...catalogDraft,
+                                pack_size: e.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                        <button
+                          className="live-primary"
+                          disabled={busy}
+                          type="submit"
+                        >
+                          <Plus size={17} />
+                          {t("افزودن محصول", "Add")}
+                        </button>
+                      </div>
+                      <div className="live-assignment-list">
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={catalogDraft.prescription_required}
+                            onChange={(e) =>
+                              setCatalogDraft({
+                                ...catalogDraft,
+                                prescription_required: e.target.checked,
+                              })
+                            }
+                          />
+                          {t("نیازمند نسخه", "Prescription required")}
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={catalogDraft.expiry_required}
+                            onChange={(e) =>
+                              setCatalogDraft({
+                                ...catalogDraft,
+                                expiry_required: e.target.checked,
+                              })
+                            }
+                          />
+                          {t("تاریخ انقضا لازم است", "Expiry required")}
+                        </label>
+                      </div>
+                    </form>
+                  </Dialog>
+                )}
+
+                {productPickerOpen && (
+                  <Dialog
+                    error={noticeFailed ? notice : undefined}
+                    title={t("افزودن محصول", "Add product")}
+                    onClose={() => setProductPickerOpen(false)}
+                  >
+                    {errorBox(products.error, () => void products.refresh())}
+                    <div className="live-catalog-filters-bar">
+                      <div className="live-search">
+                        <Search size={18} />
+                        <input
+                          id="catalog-search"
+                          aria-label={t("جست‌وجو در کاتالوگ", "Search catalog")}
+                          placeholder={t(
+                            "جست‌وجوی محصول…",
+                            "Search product catalog…",
+                          )}
+                          value={catalogSearch}
+                          onChange={(e) => setCatalogSearch(e.target.value)}
+                        />
+                      </div>
+                      <select
+                        aria-label={t("دسته‌بندی کاتالوگ", "Catalog category")}
+                        value={catalogCategory}
+                        onChange={(e) => {
+                          setCatalogCategory(e.target.value);
+                          setCatalogOffset(0);
+                        }}
+                      >
+                        <option value="">
+                          {t("همه دسته‌ها", "All categories")}
+                        </option>
+                        {Object.entries(categories).map(
+                          ([k, [faName, enName]]) => (
+                            <option key={k} value={k}>
+                              {fa ? faName : enName}
+                            </option>
+                          ),
+                        )}
+                      </select>
                     </div>
-                    <div className="live-assignment-list">
-                      <label><input type="checkbox" checked={catalogDraft.prescription_required} onChange={(e) => setCatalogDraft({ ...catalogDraft, prescription_required: e.target.checked })} />{t("نیازمند نسخه", "Prescription required")}</label>
-                      <label><input type="checkbox" checked={catalogDraft.expiry_required} onChange={(e) => setCatalogDraft({ ...catalogDraft, expiry_required: e.target.checked })} />{t("تاریخ انقضا لازم است", "Expiry required")}</label>
+                    <div className="live-product-picker">
+                      {pickerCatalog.map((product) => (
+                        <div className="live-product-option" key={product.id}>
+                          <div>
+                            <strong>{product.name}</strong>
+                            <small>
+                              {t(
+                                ...(categories[product.category] || [
+                                  product.category,
+                                  product.category,
+                                ]),
+                              )}
+                            </small>
+                          </div>
+                          <button
+                            className={
+                              isInterested(product.id)
+                                ? "live-secondary"
+                                : "live-primary"
+                            }
+                            disabled={busy || isInterested(product.id)}
+                            onClick={() => toggleInterest(product.id)}
+                          >
+                            {isInterested(product.id) ? (
+                              <Check size={16} />
+                            ) : (
+                              <Plus size={16} />
+                            )}
+                            {isInterested(product.id)
+                              ? t("نشان‌شده", "Bookmarked")
+                              : t("افزودن", "Add")}
+                          </button>
+                          {canAssignSources && (
+                            <button
+                              className="live-icon live-danger"
+                              aria-label={t(
+                                `حذف محصول ${product.name}`,
+                                `Delete product ${product.name}`,
+                              )}
+                              onClick={() => setDeleteProductID(product.id)}
+                            >
+                              <Trash2 size={18} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {!pickerCatalog.length && !products.loading && (
+                        <p className="live-muted">
+                          {t("محصولی پیدا نشد", "No products found")}
+                        </p>
+                      )}
+                      {products.loading && (
+                        <p>{t("در حال دریافت…", "Loading…")}</p>
+                      )}
                     </div>
-                  </form>
+                    {(products.value?.meta?.total || 0) > 20 && (
+                      <div className="live-pagination">
+                        <button
+                          disabled={
+                            catalogOffset === 0 || products.isRefreshing
+                          }
+                          onClick={() =>
+                            setCatalogOffset((v) => Math.max(0, v - 20))
+                          }
+                        >
+                          {t("قبلی", "Previous")}
+                        </button>
+                        <span>
+                          {number(catalogOffset + 1)}–
+                          {number(
+                            Math.min(
+                              catalogOffset + 20,
+                              products.value!.meta!.total,
+                            ),
+                          )}{" "}
+                          / {number(products.value!.meta!.total)}
+                        </span>
+                        <button
+                          disabled={
+                            catalogOffset + 20 >= products.value!.meta!.total ||
+                            products.isRefreshing
+                          }
+                          onClick={() => setCatalogOffset((v) => v + 20)}
+                        >
+                          {t("بعدی", "Next")}
+                        </button>
+                      </div>
+                    )}
+                    {canAssignSources && (
+                      <button
+                        className="live-secondary live-create-product"
+                        onClick={() => {
+                          setProductPickerOpen(false);
+                          setAdminCreateOpen(true);
+                        }}
+                      >
+                        <Plus size={16} />
+                        {t("محصول جدید", "New product")}
+                      </button>
+                    )}
+                  </Dialog>
+                )}
+                {deleteProductID && (
+                  <Dialog
+                    error={noticeFailed ? notice : undefined}
+                    title={t("حذف محصول؟", "Delete product?")}
+                    onClose={() => !busy && setDeleteProductID(null)}
+                  >
+                    <p>
+                      {t(
+                        "محصول، نشان‌های همهٔ کاربران و آمار مرتبط حذف می‌شوند. پیشنهادها باقی می‌مانند.",
+                        "This deletes the product, everyone’s bookmarks and related price statistics. Offers are kept.",
+                      )}
+                    </p>
+                    <div className="live-dialog-actions">
+                      <button
+                        className="live-secondary"
+                        disabled={busy}
+                        onClick={() => setDeleteProductID(null)}
+                      >
+                        {t("انصراف", "Cancel")}
+                      </button>
+                      <button
+                        className="live-primary live-delete-confirm"
+                        disabled={busy}
+                        onClick={() =>
+                          void mutate(
+                            async () => {
+                              await api.deleteProduct(deleteProductID);
+                              setDeleteProductID(null);
+                              setCatalogOffset(0);
+                            },
+                            t("محصول حذف شد.", "Product deleted."),
+                          )
+                        }
+                      >
+                        {t("حذف محصول", "Delete product")}
+                      </button>
+                    </div>
+                  </Dialog>
                 )}
                 <div className="live-catalog-grid">
                   {catalog.map((product) => (
                     <article className="live-catalog-card" key={product.id}>
-                      <span className="live-offer-icon">
-                        <Activity />
-                      </span>
-                      <div>
-                        <h3>{product.name}</h3>
-                        <p>
-                          {product.brand} · {product.model}
-                        </p>
-                        <small>{product.category}</small>
-                        {(product.unit || product.pack_size) && <small>{product.pack_size ? `${product.pack_size} ` : ""}{product.unit}</small>}
-                      </div>
-                      <button
-                        data-testid={`interest-toggle-${product.id}`}
-                        className={
-                          isInterested(product.id)
-                            ? "live-secondary saved"
-                            : "live-primary"
-                        }
-                        disabled={busy}
-                        onClick={() => toggleInterest(product.id)}
-                      >
+                      <div className="live-catalog-card-header">
+                        <span className="live-offer-icon">
+                          <Activity />
+                        </span>
+                        <div>
+                          <h3>{product.name}</h3>
+                          <p>
+                            {product.brand} · {product.model}
+                          </p>
+                          <small>
+                            {t(
+                              ...(categories[product.category] || [
+                                product.category,
+                                product.category,
+                              ]),
+                            )}
+                          </small>
+                          {(product.unit || product.pack_size) && (
+                            <small>
+                              {" "}
+                              ·{" "}
+                              {product.pack_size ? `${product.pack_size} ` : ""}
+                              {product.unit}
+                            </small>
+                          )}
+                        </div>
                         {isInterested(product.id) ? (
-                          <Check size={18} />
+                          (() => {
+                            const interest = interestFor(product.id)!;
+                            const draft = interestDrafts[product.id];
+                            const isDirty =
+                              draft &&
+                              ((draft.max_price_amount || "") !==
+                                (interest.max_price_amount == null
+                                  ? ""
+                                  : String(interest.max_price_amount)) ||
+                                (draft.min_quantity || "") !==
+                                  (interest.min_quantity == null
+                                    ? ""
+                                    : String(interest.min_quantity)) ||
+                                (draft.preferred_city || "") !==
+                                  (interest.preferred_city || ""));
+                            if (interestSaving === product.id) {
+                              return (
+                                <span className="live-pill is-saving">
+                                  {t("در حال ذخیره…", "Saving…")}
+                                </span>
+                              );
+                            }
+                            if (isDirty) {
+                              return (
+                                <span className="live-pill is-dirty">
+                                  {t("تغییرات ذخیره‌نشده", "Unsaved changes")}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="live-pill is-saved">
+                                <Check
+                                  size={13}
+                                  style={{
+                                    display: "inline",
+                                    verticalAlign: "middle",
+                                  }}
+                                />{" "}
+                                {t("فعال", "Active")}
+                              </span>
+                            );
+                          })()
                         ) : (
-                          <Plus size={18} />
-                        )}{" "}
-                        {isInterested(product.id)
-                          ? t("ذخیره شده", "Saved")
-                          : t("افزودن", "Add")}
-                      </button>
-                      {isInterested(product.id) && (() => {
-                        const interest = interestFor(product.id)!;
-                        const draft = interestDrafts[product.id] || {
-                          max_price_amount: interest.max_price_amount == null ? "" : String(interest.max_price_amount),
-                          min_quantity: interest.min_quantity == null ? "" : String(interest.min_quantity),
-                          preferred_city: interest.preferred_city || "",
-                        };
-                        return <div className="live-interest-filters">
-                          <input type="number" min="0" placeholder={t("حداکثر قیمت", "Max price")} value={draft.max_price_amount} onChange={(e) => setInterestDrafts({ ...interestDrafts, [product.id]: { ...draft, max_price_amount: e.target.value } })} />
-                          <input type="number" min="1" placeholder={t("حداقل تعداد", "Min quantity")} value={draft.min_quantity} onChange={(e) => setInterestDrafts({ ...interestDrafts, [product.id]: { ...draft, min_quantity: e.target.value } })} />
-                          <input placeholder={t("شهر", "City")} value={draft.preferred_city} onChange={(e) => setInterestDrafts({ ...interestDrafts, [product.id]: { ...draft, preferred_city: e.target.value } })} />
-                          <button type="button" className="live-secondary" disabled={busy} onClick={() => saveInterestFilters(product.id)}>{t("فیلتر", "Filters")}</button>
-                        </div>;
-                      })()}
+                          <button
+                            data-testid={`interest-toggle-${product.id}`}
+                            className="live-primary"
+                            disabled={busy}
+                            onClick={() => toggleInterest(product.id)}
+                          >
+                            <Plus size={16} />
+                            {t("نشان‌کردن", "Bookmark")}
+                          </button>
+                        )}
+                      </div>
+                      {isInterested(product.id) &&
+                        (() => {
+                          const interest = interestFor(product.id)!;
+                          const draft = interestDrafts[product.id] || {
+                            max_price_amount:
+                              interest.max_price_amount == null
+                                ? ""
+                                : String(interest.max_price_amount),
+                            min_quantity:
+                              interest.min_quantity == null
+                                ? ""
+                                : String(interest.min_quantity),
+                            preferred_city: interest.preferred_city || "",
+                          };
+                          const isDirty =
+                            (draft.max_price_amount || "") !==
+                              (interest.max_price_amount == null
+                                ? ""
+                                : String(interest.max_price_amount)) ||
+                            (draft.min_quantity || "") !==
+                              (interest.min_quantity == null
+                                ? ""
+                                : String(interest.min_quantity)) ||
+                            (draft.preferred_city || "") !==
+                              (interest.preferred_city || "");
+                          const isSaving = interestSaving === product.id;
+
+                          return (
+                            <details className="live-interest-options">
+                              <summary>{t("فیلترها", "Filters")}</summary>
+                              <div className="live-interest-filters">
+                                <div className="live-interest-field">
+                                  <label htmlFor={`max-price-${product.id}`}>
+                                    {t("سقف قیمت (تومان)", "Max price (Toman)")}
+                                  </label>
+                                  <input
+                                    id={`max-price-${product.id}`}
+                                    type="number"
+                                    min="0"
+                                    aria-label={t(
+                                      "سقف قیمت به تومان",
+                                      "Max price in Toman",
+                                    )}
+                                    placeholder={t(
+                                      "مثال: ۲۵,۰۰۰",
+                                      "e.g. 25,000",
+                                    )}
+                                    value={draft.max_price_amount}
+                                    onChange={(e) =>
+                                      setInterestDrafts({
+                                        ...interestDrafts,
+                                        [product.id]: {
+                                          ...draft,
+                                          max_price_amount: e.target.value,
+                                        },
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <div className="live-interest-field">
+                                  <label htmlFor={`min-qty-${product.id}`}>
+                                    {product.unit
+                                      ? t(
+                                          `حداقل تعداد (${product.unit})`,
+                                          `Min quantity (${product.unit})`,
+                                        )
+                                      : t(
+                                          "حداقل تعداد (واحد)",
+                                          "Min quantity (units)",
+                                        )}
+                                  </label>
+                                  <input
+                                    id={`min-qty-${product.id}`}
+                                    type="number"
+                                    min="1"
+                                    aria-label={
+                                      product.unit
+                                        ? t(
+                                            `حداقل تعداد بر حسب ${product.unit}`,
+                                            `Min quantity in ${product.unit}`,
+                                          )
+                                        : t("حداقل تعداد", "Min quantity")
+                                    }
+                                    placeholder={t("مثال: ۱۰", "e.g. 10")}
+                                    value={draft.min_quantity}
+                                    onChange={(e) =>
+                                      setInterestDrafts({
+                                        ...interestDrafts,
+                                        [product.id]: {
+                                          ...draft,
+                                          min_quantity: e.target.value,
+                                        },
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <div className="live-interest-field">
+                                  <label htmlFor={`city-${product.id}`}>
+                                    {t("شهر", "Preferred city")}
+                                  </label>
+                                  <input
+                                    id={`city-${product.id}`}
+                                    aria-label={t("شهر", "Preferred city")}
+                                    placeholder={t(
+                                      "مثال: تهران",
+                                      "e.g. Tehran",
+                                    )}
+                                    value={draft.preferred_city}
+                                    onChange={(e) =>
+                                      setInterestDrafts({
+                                        ...interestDrafts,
+                                        [product.id]: {
+                                          ...draft,
+                                          preferred_city: e.target.value,
+                                        },
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <p
+                                  className="live-interest-hint"
+                                  style={{ gridColumn: "1 / -1" }}
+                                >
+                                  {t(
+                                    "فیلد خالی، محدودیتی ایجاد نمی‌کند.",
+                                    "Note: Leaving fields blank accepts any price, quantity, or seller location.",
+                                  )}
+                                </p>
+                                <div className="live-interest-actions">
+                                  <button
+                                    type="button"
+                                    className="live-primary"
+                                    disabled={!isDirty || busy || isSaving}
+                                    onClick={() =>
+                                      saveInterestFilters(product.id)
+                                    }
+                                  >
+                                    <Check size={16} />
+                                    {isSaving
+                                      ? t("در حال ذخیره…", "Saving…")
+                                      : t("ذخیره", "Save filters")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="live-secondary live-danger"
+                                    disabled={busy || isSaving}
+                                    onClick={() => removeInterest(product.id)}
+                                  >
+                                    <Trash2 size={16} />
+                                    {t("حذف نشان", "Remove interest")}
+                                  </button>
+                                </div>
+                              </div>
+                            </details>
+                          );
+                        })()}
+                      {canAssignSources && (
+                        <button
+                          className="live-secondary live-danger live-product-delete"
+                          onClick={() => setDeleteProductID(product.id)}
+                        >
+                          <Trash2 size={16} />
+                          {t("حذف محصول", "Delete product")}
+                        </button>
+                      )}
                     </article>
                   ))}
                 </div>
-                {!products.loading &&
+                {!interests.loading &&
+                  !interests.error &&
+                  !products.error &&
                   !catalog.length &&
                   empty(
-                    t("کاتالوگ خالی است", "Catalog is empty"),
+                    t("هنوز نشانی ندارید", "No bookmarks yet"),
                     t(
-                      "محصولات کاتالوگ هنوز توسط مدیر وارد نشده‌اند. افزودن علاقه‌مندی قیمت یا آگهی ساختگی ایجاد نمی‌کند.",
-                      "The operator has not added catalog products yet. Adding an interest never creates a sample price or offer.",
+                      "محصولات دلخواهتان را اضافه کنید.",
+                      "Add products to follow.",
                     ),
                   )}
               </>
             )}
             {current.tab === "sources" && marketplace && (
               <>
-                <div className="live-section-intro">
-                  <h2>
-                    {t(
-                      "منابع معتبر، داده‌های روشن‌تر.",
-                      "Your sources, clearly connected.",
-                    )}
-                  </h2>
-                  <p>
-                    {t(
-                      "نوع کانال یا گروه را حساب متصل تلگرام تشخیص می‌دهد.",
-                      "Channel and group types are detected by the connected Telegram account.",
-                    )}
-                  </p>
-                </div>
                 {canAssignSources &&
                   errorBox(gateway.error, () => void gateway.refresh())}
-                {canAssignSources && gateway.value && !gateway.value.data.connected && (
-                  <div className="live-banner">
-                    {t(
-                      "حساب تلگرام نیاز به ورود دارد. راهنمای اتصال را در تنظیمات ببینید.",
-                      "The Telegram account needs authorization. See connection instructions in Settings.",
-                    )}
-                  </div>
-                )}
-                {canAssignSources && <form
-                  className="live-source-form live-panel"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void mutate(
-                      async () => {
-                        const result = await api.resolve(address.trim());
-                        setResolution(result.data);
-                      },
-                      t("مشخصات منبع دریافت شد.", "Source details received."),
-                    );
-                  }}
-                >
-                  <label htmlFor="source-address">
-                    {t(
-                      "لینک یا نام کاربری تلگرام",
-                      "Telegram link or username",
-                    )}
-                  </label>
-                  <div className="live-input-action">
-                    <input
-                      id="source-address"
-                      required
-                      dir="ltr"
-                      placeholder="https://t.me/your_channel"
-                      value={address}
-                      onChange={(e) => {
-                        setAddress(e.target.value);
-                        setResolution(null);
-                      }}
-                    />
-                    <button
-                      className="live-primary"
-                      type="submit"
-                      disabled={busy || !gateway.value?.data.connected}
-                    >
-                      <Search size={18} />
-                      {t("بررسی منبع", "Resolve source")}
-                    </button>
-                  </div>
-                  {resolution && (
-                    <div className="live-resolution">
-                      <strong>{resolution.title}</strong>
-                      <span>
-                        {resolution.detected_type} · {resolution.access_type}
-                      </span>
-                      <p>
-                        {resolution.account_has_access && resolution.can_ingest
-                          ? t(
-                              "حساب متصل به پیام‌های این منبع دسترسی دارد.",
-                              "The connected account can read this source.",
-                            )
-                          : t(
-                              "حساب متصل به این منبع دسترسی ندارد.",
-                              "The connected account cannot read this source.",
-                            )}
-                      </p>
-                      <button
-                        className="live-primary"
-                        type="button"
-                        disabled={
-                          busy ||
-                          !resolution.can_ingest ||
-                          !resolution.account_has_access
-                        }
-                        onClick={() =>
-                          void mutate(
-                            async () => {
-                              await api.addSource(address.trim());
-                              setResolution(null);
-                              setAddress("");
-                            },
-                            t(
-                              "منبع اضافه شد. همگام‌سازی آغاز می‌شود.",
-                              "Source saved. Synchronization will begin.",
-                            ),
-                          )
-                        }
-                      >
-                        <Plus size={18} />
-                        {t("افزودن به منابع", "Add source")}
-                      </button>
+                {canAssignSources &&
+                  gateway.value &&
+                  !gateway.value.data.connected && (
+                    <div className="live-banner">
+                      {t(
+                        "اتصال تلگرام برقرار نیست. وضعیت سرویس و ورود حساب تلگرام را روی سرور بررسی کنید.",
+                        "Telegram is disconnected. Check the service and account authorization on the server.",
+                      )}
                     </div>
                   )}
-                </form>}
+                {canAssignSources && (
+                  <form
+                    className="live-source-form live-panel"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void mutate(
+                        async () => {
+                          const result = await api.resolve(address.trim());
+                          setResolution(result.data);
+                        },
+                        t("مشخصات منبع دریافت شد.", "Source details received."),
+                      );
+                    }}
+                  >
+                    <label htmlFor="source-address">
+                      {t("پیوند یا نام کاربری", "Telegram link or username")}
+                    </label>
+                    <div className="live-input-action">
+                      <input
+                        id="source-address"
+                        required
+                        dir="ltr"
+                        placeholder="https://t.me/your_channel"
+                        value={address}
+                        onChange={(e) => {
+                          setAddress(e.target.value);
+                          setResolution(null);
+                        }}
+                      />
+                      <button
+                        className="live-primary"
+                        type="submit"
+                        disabled={busy || !gateway.value?.data.connected}
+                      >
+                        <Search size={18} />
+                        {t("بررسی", "Resolve source")}
+                      </button>
+                    </div>
+                    {resolution && (
+                      <div className="live-resolution">
+                        <strong>{resolution.title}</strong>
+                        <span>
+                          {sourceTypes[resolution.detected_type]?.[
+                            fa ? 0 : 1
+                          ] || resolution.detected_type}{" "}
+                          ·{" "}
+                          {accessTypes[resolution.access_type]?.[fa ? 0 : 1] ||
+                            resolution.access_type}
+                        </span>
+                        <p>
+                          {resolution.account_has_access &&
+                          resolution.can_ingest
+                            ? t(
+                                "حساب متصل به پیام‌های این منبع دسترسی دارد.",
+                                "The connected account can read this source.",
+                              )
+                            : t(
+                                "حساب متصل به این منبع دسترسی ندارد.",
+                                "The connected account cannot read this source.",
+                              )}
+                        </p>
+                        <button
+                          className="live-primary"
+                          type="button"
+                          disabled={
+                            busy ||
+                            !resolution.can_ingest ||
+                            !resolution.account_has_access
+                          }
+                          onClick={() =>
+                            void mutate(
+                              async () => {
+                                await api.addSource(address.trim());
+                                setResolution(null);
+                                setAddress("");
+                              },
+                              t(
+                                "منبع اضافه شد. همگام‌سازی آغاز می‌شود.",
+                                "Source saved. Synchronization will begin.",
+                              ),
+                            )
+                          }
+                        >
+                          <Plus size={18} />
+                          {t("افزودن منبع", "Add source")}
+                        </button>
+                      </div>
+                    )}
+                  </form>
+                )}
                 {errorBox(sources.error, () => void sources.refresh())}
                 <div className="live-source-list">
                   {(sources.value?.data || []).map((source) => (
@@ -1151,18 +1997,46 @@ export function LiveApp() {
                             : source.telegram_peer_id}
                         </p>
                         <div className="live-tags">
-                          <span>{source.source_type}</span>
-                          <span>{source.ingestion_status}</span>
+                          {source.ingestion_status === "active" ? (
+                            <span className="live-source-health-tag health-active">
+                              ● {t("فعال", "Active monitoring")}
+                            </span>
+                          ) : (
+                            <span className="live-source-health-tag health-paused">
+                              ⏸ {t("متوقف‌شده", "Paused")}
+                            </span>
+                          )}
+                          <span>
+                            {sourceTypes[source.source_type]?.[fa ? 0 : 1] ||
+                              source.source_type}
+                          </span>
+                          {canAssignSources &&
+                            assignmentData[source.id] &&
+                            assignmentData[source.id].buyer_ids.length ===
+                              0 && (
+                              <span className="live-source-health-tag health-unassigned">
+                                ⚠️{" "}
+                                {t("بدون دسترسی خریدار", "No buyers assigned")}
+                              </span>
+                            )}
                           {source.capabilities?.has_discussion && (
                             <span>
-                              {t("دارای بحث پیوندی", "Linked discussion")}
+                              {t("گروه گفت‌وگوی متصل", "Linked discussion")}
                             </span>
                           )}
                         </div>
                         <small>
-                          {t("آخرین همگام‌سازی", "Last synchronized")}:{" "}
+                          {t("آخرین دریافت", "Last synchronized")}:{" "}
                           {date(source.last_synced_at)}
                         </small>
+                        {canAssignSources && (
+                          <SourceCrawlPanel
+                            api={api}
+                            source={source}
+                            fa={fa}
+                            numberFormat={session.value?.data.user?.preferences.number_format}
+                          />
+                        )}
                       </div>
                       {canAssignSources && (
                         <div className="live-source-assignment">
@@ -1177,7 +2051,7 @@ export function LiveApp() {
                             ) : (
                               <ShieldCheck size={16} />
                             )}
-                            {t("اختصاص خریداران", "Assign buyers")}
+                            {t("مدیریت دسترسی", "Assign buyers")}
                           </button>
                           {assignmentSource === source.id &&
                             assignmentData[source.id] && (
@@ -1190,7 +2064,9 @@ export function LiveApp() {
                                 </small>
                                 <div className="live-assignment-list">
                                   {(accounts.value?.data || [])
-                                    .filter((account) => account.role === "buyer")
+                                    .filter(
+                                      (account) => account.role === "buyer",
+                                    )
                                     .map((account) => (
                                       <label key={account.id}>
                                         <input
@@ -1206,7 +2082,8 @@ export function LiveApp() {
                                           }
                                         />
                                         <span>
-                                          {account.full_name || account.username}
+                                          {account.full_name ||
+                                            account.username}
                                         </span>
                                       </label>
                                     ))}
@@ -1224,38 +2101,43 @@ export function LiveApp() {
                             )}
                         </div>
                       )}
-                      {canAssignSources && <div className="live-source-actions">
-                        <button
-                          disabled={busy}
-                          className="live-secondary"
-                          onClick={() =>
-                            void mutate(
-                              () =>
-                                api.sourceStatus(
-                                  source.id,
-                                  source.ingestion_status !== "active",
+                      {canAssignSources && (
+                        <div className="live-source-actions">
+                          <button
+                            disabled={busy}
+                            className="live-secondary"
+                            onClick={() =>
+                              void mutate(
+                                () =>
+                                  api.sourceStatus(
+                                    source.id,
+                                    source.ingestion_status !== "active",
+                                  ),
+                                t(
+                                  "وضعیت منبع ذخیره شد.",
+                                  "Source status saved.",
                                 ),
-                              t("وضعیت منبع ذخیره شد.", "Source status saved."),
-                            )
-                          }
-                        >
-                          {source.ingestion_status === "active" ? (
-                            <Pause size={17} />
-                          ) : (
-                            <RefreshCw size={17} />
-                          )}{" "}
-                          {source.ingestion_status === "active"
-                            ? t("توقف", "Pause")
-                            : t("فعال‌سازی", "Resume")}
-                        </button>
-                        <button
-                          className="live-icon live-danger"
-                          aria-label={t("حذف منبع", "Delete source")}
-                          onClick={() => setConfirmDelete(source)}
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </div>}
+                              )
+                            }
+                          >
+                            {source.ingestion_status === "active" ? (
+                              <Pause size={17} />
+                            ) : (
+                              <RefreshCw size={17} />
+                            )}{" "}
+                            {source.ingestion_status === "active"
+                              ? t("توقف", "Pause")
+                              : t("فعال‌سازی", "Resume")}
+                          </button>
+                          <button
+                            className="live-icon live-danger"
+                            aria-label={t("حذف منبع", "Delete source")}
+                            onClick={() => setConfirmDelete(source)}
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                      )}
                     </article>
                   ))}
                 </div>
@@ -1263,33 +2145,37 @@ export function LiveApp() {
                   !sources.error &&
                   sources.value?.data.length === 0 &&
                   empty(
-                    t("اولین منبع را اضافه کنید", "Add your first source"),
-                    t(
-                      "فقط منابعی را اضافه کنید که حساب شما اجازه دسترسی و پایش آن‌ها را دارد.",
-                      "Add sources your account is authorized to access and monitor.",
-                    ),
+                    canAssignSources
+                      ? t("اولین منبع را اضافه کنید", "Add your first source")
+                      : t(
+                          "هنوز منبعی به حساب شما اختصاص داده نشده است",
+                          "No sources assigned yet",
+                        ),
+                    canAssignSources
+                      ? t(
+                          "گروه یا کانالی را ثبت کنید که حساب تلگرام متصل به پیام‌های آن دسترسی دارد.",
+                          "Add a group or channel the connected Telegram account can read.",
+                        )
+                      : t(
+                          "برای دسترسی به آگهی‌ها، از مدیر سامانه بخواهید منبعی به حساب شما اختصاص دهد.",
+                          "Ask an administrator to assign a source so you can access its offers.",
+                        ),
                   )}
               </>
             )}
             {current.tab === "conversations" && marketplace && (
               <>
-                <div className="live-section-intro">
-                  <h2>
-                    {t("گفتگوهای قابل پیگیری", "Conversations you can follow")}
-                  </h2>
-                  <p>
+                {session.value?.data.outreach_enabled && (
+                  <p className="live-page-hint">
                     {t(
-                      "پیش‌نویس‌ها برای آگهی‌های منطبق ایجاد می‌شوند. ارسال نیازمند تأیید شماست.",
-                      "Drafts are created for matching listings. Outreach requires your approval.",
+                      "ارسال پیام با تأیید شماست.",
+                      "Messages require your approval.",
                     )}
                   </p>
-                </div>
+                )}
                 {!session.value?.data.outreach_enabled && (
                   <div className="live-banner">
-                    {t(
-                      "ارسال پیام در این فضای کاری غیرفعال است. پیش‌نویس‌ها و وضعیت‌ها قابل مشاهده‌اند.",
-                      "Outreach is disabled for this workspace. Drafts and their status remain visible.",
-                    )}
+                    {t("ارسال پیام غیرفعال است.", "Messaging is disabled.")}
                   </div>
                 )}
                 {errorBox(
@@ -1303,7 +2189,7 @@ export function LiveApp() {
                       onClick={() => navigate("conversations")}
                     >
                       <ArrowLeft size={17} />
-                      {t("همه گفتگوها", "All conversations")}
+                      {t("همه گفت‌وگوها", "All conversations")}
                     </button>
                     {errorBox(details.error, () => void details.refresh())}
                     {details.value && (
@@ -1314,8 +2200,82 @@ export function LiveApp() {
                           )}
                         </h2>
                         <span className="live-pill">
-                          {details.value.data.conversation.state}
+                          {conversationStates[
+                            details.value.data.conversation.state
+                          ]?.[fa ? 0 : 1] ||
+                            details.value.data.conversation.state}
                         </span>
+                        {(() => {
+                          const failed = (
+                            details.value.data.messages || []
+                          ).find((m) => m.last_error);
+                          if (!failed) return null;
+                          return (
+                            <div className="live-delivery-failure-alert">
+                              <div>
+                                <strong>
+                                  {t(
+                                    "خطا در ارسال پیام به تلگرام",
+                                    "Telegram delivery failure",
+                                  )}
+                                </strong>
+                                <p style={{ margin: "4px 0 0" }}>
+                                  {translateError(failed.last_error, fa)}
+                                </p>
+                              </div>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  gap: "8px",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => void details.refresh()}
+                                >
+                                  <RefreshCw
+                                    size={13}
+                                    style={{
+                                      verticalAlign: "middle",
+                                      marginInlineEnd: 4,
+                                    }}
+                                  />
+                                  {t("بررسی مجدد", "Recheck")}
+                                </button>
+                                {canAssignSources &&
+                                  details.value.data.conversation.state ===
+                                    "PAUSED" && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void mutate(
+                                          () =>
+                                            api.action(
+                                              current.conversation,
+                                              "resume",
+                                            ),
+                                          t(
+                                            "گفت‌وگو از سر گرفته شد.",
+                                            "Conversation resumed.",
+                                          ),
+                                        )
+                                      }
+                                    >
+                                      <Play
+                                        size={13}
+                                        style={{
+                                          verticalAlign: "middle",
+                                          marginInlineEnd: 4,
+                                        }}
+                                      />
+                                      {t("ادامه", "Resume")}
+                                    </button>
+                                  )}
+                              </div>
+                            </div>
+                          );
+                        })()}
                         <div className="live-messages">
                           {(details.value.data.messages || []).map(
                             (message) => (
@@ -1326,11 +2286,17 @@ export function LiveApp() {
                                 <p>{message.text}</p>
                                 <small>
                                   {date(message.sent_at)} ·{" "}
-                                  {message.status || message.sender}
+                                  {message.status
+                                    ? messageStatuses[message.status]?.[
+                                        fa ? 0 : 1
+                                      ] || message.status
+                                    : message.sender === "seller"
+                                      ? t("فروشنده", "Seller")
+                                      : t("خریدار", "Buyer")}
                                 </small>
                                 {message.last_error && (
                                   <p className="live-error-text">
-                                    {message.last_error}
+                                    {translateError(message.last_error, fa)}
                                   </p>
                                 )}
                               </div>
@@ -1341,33 +2307,65 @@ export function LiveApp() {
                           {canAssignSources &&
                             details.value.data.conversation.state ===
                               "AWAITING_APPROVAL" && (
-                            <button
-                              className="live-primary"
-                              disabled={
-                                busy || !session.value?.data.outreach_enabled
-                              }
-                              onClick={() =>
-                                void mutate(
-                                  () =>
-                                    api.action(current.conversation, "approve"),
-                                  t(
-                                    "درخواست ارسال در صف قرار گرفت.",
-                                    "Outreach queued.",
-                                  ),
-                                )
-                              }
-                            >
-                              <Check size={18} />
-                              {t(
-                                "تأیید ارسال درخواست رضایت",
-                                "Approve consent request",
-                              )}
-                            </button>
-                          )}
-                          {!["COMPLETED", "DECLINED", "OPTED_OUT"].includes(
-                            details.value.data.conversation.state,
-                          ) && (
-                            <>
+                              <button
+                                className="live-primary"
+                                disabled={
+                                  busy || !session.value?.data.outreach_enabled
+                                }
+                                onClick={() =>
+                                  void mutate(
+                                    () =>
+                                      api.action(
+                                        current.conversation,
+                                        "approve",
+                                      ),
+                                    t(
+                                      "درخواست ارسال در صف قرار گرفت.",
+                                      "Outreach queued.",
+                                    ),
+                                  )
+                                }
+                              >
+                                <Check size={18} />
+                                {t(
+                                  "ارسال درخواست رضایت",
+                                  "Approve consent request",
+                                )}
+                              </button>
+                            )}
+                          {canAssignSources &&
+                            details.value.data.conversation.state ===
+                              "PAUSED" && (
+                              <button
+                                className="live-primary"
+                                disabled={busy}
+                                onClick={() =>
+                                  void mutate(
+                                    () =>
+                                      api.action(
+                                        current.conversation,
+                                        "resume",
+                                      ),
+                                    t(
+                                      "گفت‌وگو از سر گرفته شد.",
+                                      "Conversation resumed.",
+                                    ),
+                                  )
+                                }
+                              >
+                                <Play size={17} />
+                                {t("ادامه", "Resume conversation")}
+                              </button>
+                            )}
+                          {canAssignSources &&
+                            ![
+                              "COMPLETED",
+                              "DECLINED",
+                              "OPTED_OUT",
+                              "PAUSED",
+                            ].includes(
+                              details.value.data.conversation.state,
+                            ) && (
                               <button
                                 className="live-secondary"
                                 disabled={busy}
@@ -1376,7 +2374,7 @@ export function LiveApp() {
                                     () =>
                                       api.action(current.conversation, "pause"),
                                     t(
-                                      "گفتگو متوقف شد.",
+                                      "گفت‌وگو متوقف شد.",
                                       "Conversation paused.",
                                     ),
                                   )
@@ -1385,76 +2383,244 @@ export function LiveApp() {
                                 <Pause size={17} />
                                 {t("توقف", "Pause")}
                               </button>
-                              {details.value.data.conversation.state !==
-                                "AWAITING_APPROVAL" && (
-                                <button
-                                  className="live-secondary"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void mutate(
-                                      () =>
-                                        api.action(
-                                          current.conversation,
-                                          "close",
-                                        ),
-                                      t(
-                                        "گفتگو بسته شد.",
-                                        "Conversation closed.",
-                                      ),
-                                    )
-                                  }
-                                >
-                                  {t("بستن گفتگو", "Close conversation")}
-                                </button>
-                              )}
-                            </>
-                          )}
+                            )}
+                          {canAssignSources &&
+                            !["COMPLETED", "DECLINED", "OPTED_OUT"].includes(
+                              details.value.data.conversation.state,
+                            ) &&
+                            details.value.data.conversation.state !==
+                              "AWAITING_APPROVAL" && (
+                              <button
+                                className="live-secondary"
+                                disabled={busy}
+                                onClick={() =>
+                                  void mutate(
+                                    () =>
+                                      api.action(current.conversation, "close"),
+                                    t(
+                                      "گفت‌وگو بسته شد.",
+                                      "Conversation closed.",
+                                    ),
+                                  )
+                                }
+                              >
+                                {t("بستن گفت‌وگو", "Close conversation")}
+                              </button>
+                            )}
                         </div>
                         <p className="live-muted">
-                          {t("فیلدهای باقی‌مانده", "Unresolved fields")}:{" "}
+                          {t("اطلاعات تکمیل‌نشده", "Unresolved fields")}:{" "}
                           {(
                             details.value.data.conversation.missing_fields || []
-                          ).join("، ") || t("ندارد", "None")}
+                          )
+                            .map((f) => missingFields[f]?.[fa ? 0 : 1] || f)
+                            .join("، ") || t("ندارد", "None")}
                         </p>
                       </>
                     )}
                   </section>
                 ) : (
-                  <div className="live-conversation-list">
-                    {(conversations.value?.data || []).map((conversation) => (
+                  <>
+                    {(() => {
+                      const allConvs = conversations.value?.data || [];
+                      const inboxCounts: Record<InboxSection, number> = {
+                        all: allConvs.length,
+                        needs_approval: allConvs.filter(
+                          (c) => c.state === "AWAITING_APPROVAL",
+                        ).length,
+                        waiting: allConvs.filter((c) =>
+                          [
+                            "WAITING_FOR_REPLY",
+                            "AWAITING_CONSENT",
+                            "CONSENT_REQUESTED",
+                            "QUESTION_DELIVERED",
+                            "QUESTIONS_PENDING",
+                          ].includes(c.state),
+                        ).length,
+                        attention: allConvs.filter((c) => c.state === "PAUSED")
+                          .length,
+                        completed: allConvs.filter((c) =>
+                          [
+                            "COMPLETED",
+                            "DECLINED",
+                            "OPTED_OUT",
+                            "CLOSED",
+                          ].includes(c.state),
+                        ).length,
+                      };
+
+                      const visibleConversations = allConvs.filter((c) => {
+                        if (inboxTab === "needs_approval")
+                          return c.state === "AWAITING_APPROVAL";
+                        if (inboxTab === "waiting")
+                          return [
+                            "WAITING_FOR_REPLY",
+                            "AWAITING_CONSENT",
+                            "CONSENT_REQUESTED",
+                            "QUESTION_DELIVERED",
+                            "QUESTIONS_PENDING",
+                          ].includes(c.state);
+                        if (inboxTab === "attention")
+                          return c.state === "PAUSED";
+                        if (inboxTab === "completed")
+                          return [
+                            "COMPLETED",
+                            "DECLINED",
+                            "OPTED_OUT",
+                            "CLOSED",
+                          ].includes(c.state);
+                        return true;
+                      });
+
+                      return (
+                        <>
+                          <div className="live-inbox-tabs">
+                            {(
+                              [
+                                "all",
+                                "needs_approval",
+                                "waiting",
+                                "attention",
+                                "completed",
+                              ] as InboxSection[]
+                            ).map((tabKey) => (
+                              <button
+                                key={tabKey}
+                                type="button"
+                                className={`live-inbox-tab ${inboxTab === tabKey ? "is-active" : ""}`}
+                                onClick={() => setInboxTab(tabKey)}
+                              >
+                                <span>
+                                  {fa
+                                    ? inboxSections[tabKey][0]
+                                    : inboxSections[tabKey][1]}
+                                </span>
+                                <span className="live-inbox-badge">
+                                  {number(inboxCounts[tabKey])}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                          <div className="live-conversation-list">
+                            {visibleConversations.map((conversation) => (
+                              <button
+                                className="live-conversation-row"
+                                key={conversation.id}
+                                onClick={() =>
+                                  navigate("conversations", {
+                                    conversation: conversation.id,
+                                  })
+                                }
+                              >
+                                <span className="live-offer-icon">
+                                  <MessageCircle />
+                                </span>
+                                <div>
+                                  <strong>
+                                    {productName(conversation.product_id)}
+                                  </strong>
+                                  <small>{date(conversation.updated_at)}</small>
+                                </div>
+                                <span className="live-pill">
+                                  {conversationStates[conversation.state]?.[
+                                    fa ? 0 : 1
+                                  ] || conversation.state}
+                                </span>
+                                <ChevronLeft size={18} />
+                              </button>
+                            ))}
+                          </div>
+                          {!conversations.loading &&
+                            !conversations.error &&
+                            visibleConversations.length === 0 &&
+                            empty(
+                              inboxTab === "needs_approval"
+                                ? t(
+                                    "درخواستی برای تأیید نیست",
+                                    "No conversations need approval",
+                                  )
+                                : inboxTab === "waiting"
+                                  ? t(
+                                      "پیامی در انتظار پاسخ نیست",
+                                      "No messages waiting for response",
+                                    )
+                                  : inboxTab === "attention"
+                                    ? t(
+                                        "موردی برای بررسی نیست",
+                                        "No conversations needing attention",
+                                      )
+                                    : inboxTab === "completed"
+                                      ? t(
+                                          "گفت‌وگوی پایان‌یافته‌ای نیست",
+                                          "No completed conversations yet",
+                                        )
+                                      : t(
+                                          "هنوز گفت‌وگویی نیست",
+                                          "No conversations yet",
+                                        ),
+                              inboxTab === "needs_approval"
+                                ? t(
+                                    "پیش‌نویسی در انتظار تأیید نیست.",
+                                    "All outreach drafts have been reviewed.",
+                                  )
+                                : inboxTab === "waiting"
+                                  ? t(
+                                      "درخواست‌های منتظر پاسخ اینجا نمایش داده می‌شوند.",
+                                      "No messages are currently waiting for seller response.",
+                                    )
+                                  : inboxTab === "attention"
+                                    ? t(
+                                        "گفت‌وگوی متوقف‌شده‌ای در این صفحه نیست.",
+                                        "No paused conversations or delivery errors found.",
+                                      )
+                                    : inboxTab === "completed"
+                                      ? t(
+                                          "گفت‌وگوهای پایان‌یافته اینجا نمایش داده می‌شوند.",
+                                          "Finished conversations are recorded here.",
+                                        )
+                                      : t(
+                                          "درخواست تکمیل اطلاعات آگهی‌ها اینجا نمایش داده می‌شود.",
+                                          "Drafts appear when matching listings need more information.",
+                                        ),
+                            )}
+                        </>
+                      );
+                    })()}
+                  </>
+                )}
+                {(conversations.value?.meta?.total || 0) > 20 &&
+                  !current.conversation && (
+                    <div className="live-pagination">
                       <button
-                        className="live-conversation-row"
-                        key={conversation.id}
+                        disabled={convOffset === 0 || conversations.loading}
                         onClick={() =>
-                          navigate("conversations", {
-                            conversation: conversation.id,
-                          })
+                          setConvOffset((v) => Math.max(0, v - 20))
                         }
                       >
-                        <span className="live-offer-icon">
-                          <MessageCircle />
-                        </span>
-                        <div>
-                          <strong>
-                            {productName(conversation.product_id)}
-                          </strong>
-                          <small>{date(conversation.updated_at)}</small>
-                        </div>
-                        <span className="live-pill">{conversation.state}</span>
-                        <ChevronLeft size={18} />
+                        <ChevronRight />
+                        {t("قبلی", "Previous")}
                       </button>
-                    ))}
-                  </div>
-                )}
-                {!conversations.loading &&
-                  !conversations.error &&
-                  conversations.value?.data.length === 0 &&
-                  empty(
-                    t("هنوز گفتگویی نیست", "No conversations yet"),
-                    t(
-                      "پیش‌نویس‌ها پس از یافتن آگهی مرتبط با مشخصات ناقص ظاهر می‌شوند.",
-                      "Drafts appear when matching listings need more information.",
-                    ),
+                      <span>
+                        {number(convOffset + 1)}–
+                        {number(
+                          Math.min(
+                            convOffset + 20,
+                            conversations.value!.meta!.total,
+                          ),
+                        )}{" "}
+                        / {number(conversations.value!.meta!.total)}
+                      </span>
+                      <button
+                        disabled={
+                          convOffset + 20 >= conversations.value!.meta!.total ||
+                          conversations.loading
+                        }
+                        onClick={() => setConvOffset((v) => v + 20)}
+                      >
+                        {t("بعدی", "Next")}
+                        <ChevronLeft />
+                      </button>
+                    </div>
                   )}
               </>
             )}
@@ -1464,15 +2630,15 @@ export function LiveApp() {
                   <h2>{t("فضای خریدار", "Buyer workspace")}</h2>
                   <p>
                     {t(
-                      "حساب، تنظیمات و علاقه‌مندی‌های شما فعال است. دسترسی به پیشنهادها و منابع پس از تکمیل تخصیص منابع در مرحلهٔ ۳ فعال می‌شود.",
-                        "Your account, preferences and interests are available. Offers and conversations follow your administrator-managed source assignments.",
+                      "حساب و نشان‌های شما در دسترس است. برای بررسی دسترسی به منابع و پیشنهادها با مدیر سامانه هماهنگ کنید.",
+                      "Your account, preferences and interests are available. Offers and conversations follow your administrator-managed source assignments.",
                     )}
                   </p>
                   <button
                     className="live-primary"
                     onClick={() => navigate("interests")}
                   >
-                    {t("علاقه‌مندی‌های من", "My interests")}
+                    {t("نشان‌ها", "My interests")}
                   </button>
                 </div>
               )}
@@ -1555,6 +2721,14 @@ export function LiveApp() {
             </div>
           </section>
         </div>
+      )}
+      {comparingOffers && (
+        <ComparisonModal
+          offers={comparingOffers}
+          fa={fa}
+          numberFormat={session.value?.data.user?.preferences.number_format}
+          onClose={() => setComparingOffers(null)}
+        />
       )}
     </div>
   );

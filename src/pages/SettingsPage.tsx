@@ -2,14 +2,18 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   Globe,
+  Laptop,
+  Moon,
   RotateCcw,
   Settings,
   ShieldCheck,
   Sliders,
   Sparkles,
+  Sun,
 } from 'lucide-react';
 import { Language } from '../types/perso';
 import { formatPercent } from '../utils/formatters';
+import { useTheme } from '../theme/ThemeContext';
 
 interface SettingsPageProps {
   lang: Language;
@@ -27,6 +31,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onResetDemoData,
 }) => {
   const isFa = lang === 'fa';
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [matchThreshold, setMatchThreshold] = useState(85);
   const [autoTehranDetect, setAutoTehranDetect] = useState(true);
   const [deduplicateOffers, setDeduplicateOffers] = useState(true);
@@ -47,13 +52,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <Settings className="w-5 h-5 text-[#477D72]" />
             <h1 className="text-base sm:text-lg font-extrabold text-[#263D38]">
               {isFa
-                ? 'تنظیمات سامانه هوشمند پرسو (Perso)'
+                ? 'تنظیمات پرسو'
                 : 'Perso Platform Configuration & Settings'}
             </h1>
           </div>
           <p className="text-xs text-[#263D38]/85 mt-1">
             {isFa
-              ? 'مدیریت زبان و جهت نمایش (RTL/LTR)، قوانین پایشگر تلگرام، ضوابط نظارتی داروخانه و داده‌های نمونه آزمایشی'
+              ? 'زبان، ظاهر برنامه، تنظیمات پایش و داده‌های پیش‌نمایش را مدیریت کنید.'
               : 'Manage language & layout direction (RTL/LTR), Telegram parser rules, regulatory compliance, and sample test data'}
           </p>
         </div>
@@ -65,7 +70,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <Globe className="w-4 h-4 text-[#5F978B]" />
           <h2 className="text-sm sm:text-base font-extrabold text-[#263D38]">
             {isFa
-              ? 'زبان رابط کاربری و جهت چیدمان (RTL / LTR)'
+              ? 'زبان برنامه'
               : 'Interface Language & Layout Direction (RTL / LTR)'}
           </h2>
         </div>
@@ -87,10 +92,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           >
             <div>
               <div className="text-xs sm:text-sm font-extrabold text-[#263D38]">
-                فارسی (fa-IR) — پیش‌فرض
+                فارسی؛ زبان پیش‌فرض
               </div>
               <div className="text-[11px] text-[#718780]">
-                چیدمان راست‌به‌چپ (RTL) · اعداد فارسی · فونت وزیرمتن
+                نمایش راست‌به‌چپ با اعداد فارسی
               </div>
             </div>
             {lang === 'fa' && <CheckCircle2 className="w-5 h-5 text-[#477D72]" />}
@@ -118,7 +123,111 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
-      {/* 2. Workflow Mode: BUY Active / SELL Inactive */}
+      {/* 2. Theme & Appearance (Light / Dark / System) */}
+      <section className="rounded-2xl bg-white border border-[#E1EBE5] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          {resolvedTheme === 'dark' ? (
+            <Moon className="w-4 h-4 text-[#5F978B]" />
+          ) : (
+            <Sun className="w-4 h-4 text-[#5F978B]" />
+          )}
+          <h2 className="text-sm sm:text-base font-extrabold text-[#263D38]">
+            {isFa
+              ? 'پوسته و ظاهر برنامه (روشن / تاریک / خودکار)'
+              : 'Theme & Appearance (Light / Dark / System)'}
+          </h2>
+        </div>
+        <p className="text-xs text-[#718780]">
+          {isFa
+            ? 'حالت «هماهنگ با سیستم» به شکل خودکار بر اساس تم سیستم‌عامل کاربر عمل می‌کند. همچنین می‌توانید پوسته را به صورت دستی روی روشن یا تاریک تنظیم کنید.'
+            : 'System mode automatically follows your operating system preference. You can also explicitly choose Light or Dark mode.'}
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          {/* System */}
+          <button
+            type="button"
+            data-testid="theme-option-system"
+            onClick={() => setTheme('system')}
+            className={`min-h-[54px] p-3 rounded-xl border text-start flex items-center justify-between cursor-pointer transition-all ${
+              theme === 'system'
+                ? 'bg-[#D9EEE5] border-[#5F978B] text-[#263D38] font-extrabold shadow-2xs'
+                : 'bg-[#F7FAF8] border-[#E1EBE5] text-[#718780] hover:border-[#A9D5C5]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="p-1.5 rounded-lg bg-white/70 border border-[#E1EBE5] mt-0.5 shrink-0">
+                <Laptop className="w-4 h-4 text-[#477D72]" />
+              </div>
+              <div>
+                <div className="text-xs sm:text-sm font-extrabold text-[#263D38]">
+                  {isFa ? 'هماهنگ با سیستم' : 'System'}
+                </div>
+                <div className="text-[11px] text-[#718780]">
+                  {isFa ? 'پیروی خودکار از سیستم‌عامل' : 'Auto-match OS setting'}
+                </div>
+              </div>
+            </div>
+            {theme === 'system' && <CheckCircle2 className="w-5 h-5 text-[#477D72] shrink-0" />}
+          </button>
+
+          {/* Light */}
+          <button
+            type="button"
+            data-testid="theme-option-light"
+            onClick={() => setTheme('light')}
+            className={`min-h-[54px] p-3 rounded-xl border text-start flex items-center justify-between cursor-pointer transition-all ${
+              theme === 'light'
+                ? 'bg-[#D9EEE5] border-[#5F978B] text-[#263D38] font-extrabold shadow-2xs'
+                : 'bg-[#F7FAF8] border-[#E1EBE5] text-[#718780] hover:border-[#A9D5C5]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="p-1.5 rounded-lg bg-white/70 border border-[#E1EBE5] mt-0.5 shrink-0">
+                <Sun className="w-4 h-4 text-[#477D72]" />
+              </div>
+              <div>
+                <div className="text-xs sm:text-sm font-extrabold text-[#263D38]">
+                  {isFa ? 'پوسته روشن' : 'Light Mode'}
+                </div>
+                <div className="text-[11px] text-[#718780]">
+                  {isFa ? 'رنگ‌های بالینی مناسب روز' : 'Soft clinical mint palette'}
+                </div>
+              </div>
+            </div>
+            {theme === 'light' && <CheckCircle2 className="w-5 h-5 text-[#477D72] shrink-0" />}
+          </button>
+
+          {/* Dark */}
+          <button
+            type="button"
+            data-testid="theme-option-dark"
+            onClick={() => setTheme('dark')}
+            className={`min-h-[54px] p-3 rounded-xl border text-start flex items-center justify-between cursor-pointer transition-all ${
+              theme === 'dark'
+                ? 'bg-[#D9EEE5] border-[#5F978B] text-[#263D38] font-extrabold shadow-2xs'
+                : 'bg-[#F7FAF8] border-[#E1EBE5] text-[#718780] hover:border-[#A9D5C5]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="p-1.5 rounded-lg bg-white/70 border border-[#E1EBE5] mt-0.5 shrink-0">
+                <Moon className="w-4 h-4 text-[#477D72]" />
+              </div>
+              <div>
+                <div className="text-xs sm:text-sm font-extrabold text-[#263D38]">
+                  {isFa ? 'پوسته تاریک' : 'Dark Mode'}
+                </div>
+                <div className="text-[11px] text-[#718780]">
+                  {isFa ? 'کاهش خستگی چشم' : 'High contrast dark surfaces'}
+                </div>
+              </div>
+            </div>
+            {theme === 'dark' && <CheckCircle2 className="w-5 h-5 text-[#477D72] shrink-0" />}
+          </button>
+        </div>
+      </section>
+
+      {/* 3. Workflow Mode: BUY Active / SELL Inactive */}
       <section className="rounded-2xl bg-white border border-[#E1EBE5] p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-[#5F978B]" />
@@ -133,7 +242,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="p-3.5 rounded-xl bg-[#D9EEE5]/60 border border-[#5F978B] flex items-center justify-between">
             <div>
               <div className="text-xs sm:text-sm font-extrabold text-[#263D38]">
-                {isFa ? 'جریان خرید (BUY Workflows)' : 'BUY Workflows'}
+                {isFa ? 'بخش خرید' : 'BUY Workflows'}
               </div>
               <div className="text-[11px] text-[#477D72] mt-0.5">
                 {isFa
@@ -149,7 +258,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="p-3.5 rounded-xl bg-[#F7FAF8] border border-[#E1EBE5] opacity-75 flex items-center justify-between">
             <div>
               <div className="text-xs sm:text-sm font-bold text-[#718780]">
-                {isFa ? 'جریان فروش و ثبت آگهی عرضه (SELL Workflows)' : 'SELL Workflows'}
+                {isFa ? 'بخش فروش و ثبت آگهی' : 'SELL Workflows'}
               </div>
               <div className="text-[11px] text-[#718780] mt-0.5">
                 {isFa
@@ -250,7 +359,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div>
               <span className="font-bold text-[#263D38] block">
                 {isFa
-                  ? 'نمایش اقلام نسخه‌ای نیازمند احراز مجوز رسمی داروخانه (Rx)'
+                  ? 'نمایش اقلام نسخه‌ای نیازمند مجوز داروخانه'
                   : 'Show Prescription-Only (Rx) Items Requiring Pharmacy Authorization'}
               </span>
               <span className="text-[#718780]">
@@ -282,7 +391,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
           <p className="text-[#718780]">
             {isFa
-              ? 'می‌توانید تمامی تغییرات اعمال‌شده در منابع تلگرام، علاقه‌مندی‌ها و گفتگوها را به حالت اولیه بازگردانید.'
+              ? 'می‌توانید تمامی تغییرات اعمال‌شده در منابع تلگرام، علاقه‌مندی‌ها و گفت‌وگوها را به حالت اولیه بازگردانید.'
               : 'Reset all modified Telegram sources, watchlist interests, and conversation threads to initial sample state.'}
           </p>
         </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from "react";
 import {
   CheckCircle2,
   Link2,
@@ -11,15 +11,15 @@ import {
   Trash2,
   Unlock,
   Users,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   Language,
   ScreenId,
   TelegramPeerType,
   TelegramSource,
-} from '../types/perso';
-import { PEER_TYPE_LABELS } from '../localization/translations';
-import { formatNumber, formatPercent } from '../utils/formatters';
+} from "../types/perso";
+import { PEER_TYPE_LABELS } from "../localization/translations";
+import { formatNumber, formatPercent } from "../utils/formatters";
 
 interface TelegramSourcesPageProps {
   lang: Language;
@@ -38,16 +38,17 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
   onDeleteSource,
   onNavigate,
 }) => {
-  const isFa = lang === 'fa';
-  const [peerFilter, setPeerFilter] = useState<TelegramPeerType | 'all'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const isFa = lang === "fa";
+  const [peerFilter, setPeerFilter] = useState<TelegramPeerType | "all">("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const filteredSources = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return sources.filter((src) => {
-      if (peerFilter !== 'all' && src.peerType !== peerFilter) return false;
+      if (peerFilter !== "all" && src.peerType !== peerFilter) return false;
       if (q) {
-        const hay = `${src.titleFa} ${src.titleEn} ${src.usernameOrUrl} ${src.cityFocusFa}`.toLowerCase();
+        const hay =
+          `${src.titleFa} ${src.titleEn} ${src.usernameOrUrl} ${src.cityFocusFa}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -63,24 +64,26 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
             <Radio className="w-5 h-5 text-[#477D72]" />
             <h1 className="text-base sm:text-lg font-extrabold text-[#263D38]">
               {isFa
-                ? 'مدیریت منابع تلگرام (کانال‌ها، سوپرگروه‌ها، فروم‌ها و گروه‌ها)'
-                : 'Telegram Source Management (Channels, Supergroups, Forums & Groups)'}
+                ? "مدیریت منابع تلگرام (کانال‌ها، سوپرگروه‌ها، فروم‌ها و گروه‌ها)"
+                : "Telegram Source Management (Channels, Supergroups, Forums & Groups)"}
             </h1>
           </div>
           <p className="text-xs text-[#263D38]/85 mt-1">
             {isFa
-              ? 'پایش پیام‌های خرید و فروش تجهیزات پزشکی و دارویی. گروه‌های تبادل نظر متصل به کانال‌های انتشار به صورت یک رابطه (Relationship) مدل‌سازی شده‌اند.'
-              : 'Monitor healthcare supply channels & groups. Linked discussion groups are represented as a relationship on broadcast channels.'}
+              ? "گروه‌ها و کانال‌های مورد نظر را برای پایش پیام‌های خرید و فروش مدیریت کنید."
+              : "Monitor healthcare supply channels & groups. Linked discussion groups are represented as a relationship on broadcast channels."}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => onNavigate('add_telegram_source')}
+          onClick={() => onNavigate("add_telegram_source")}
           className="min-h-[42px] px-4 rounded-xl bg-[#477D72] hover:bg-[#263D38] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-xs"
         >
           <Plus className="w-4 h-4" />
-          <span>{isFa ? 'افزودن منبع تلگرام جدید' : 'Add Telegram Source'}</span>
+          <span>
+            {isFa ? "افزودن منبع تلگرام جدید" : "Add Telegram Source"}
+          </span>
         </button>
       </section>
 
@@ -89,7 +92,7 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
         <div className="relative flex-1">
           <Search
             className={`w-4 h-4 text-[#718780] absolute top-1/2 -translate-y-1/2 ${
-              isFa ? 'right-3' : 'left-3'
+              isFa ? "right-3" : "left-3"
             }`}
           />
           <input
@@ -98,11 +101,11 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               isFa
-                ? 'جستجوی نام کانال، گروه یا شناسه @username...'
-                : 'Search channel title or @username...'
+                ? "جست‌وجوی نام یا شناسهٔ گروه و کانال…"
+                : "Search channel title or @username..."
             }
             className={`w-full h-10 rounded-xl bg-white border border-[#E1EBE5] focus:border-[#5F978B] focus:outline-none text-xs text-[#263D38] ${
-              isFa ? 'pr-9 pl-3' : 'pl-9 pr-3'
+              isFa ? "pr-9 pl-3" : "pl-9 pr-3"
             }`}
           />
         </div>
@@ -110,34 +113,39 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           <button
             type="button"
-            onClick={() => setPeerFilter('all')}
+            onClick={() => setPeerFilter("all")}
             className={`h-9 px-3 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              peerFilter === 'all'
-                ? 'bg-[#5F978B] text-white'
-                : 'bg-white border border-[#E1EBE5] text-[#718780] hover:text-[#263D38]'
+              peerFilter === "all"
+                ? "bg-[#5F978B] text-white"
+                : "bg-white border border-[#E1EBE5] text-[#718780] hover:text-[#263D38]"
             }`}
           >
-            {isFa ? 'همه منابع' : 'All'} ({formatNumber(sources.length, lang)})
+            {isFa ? "همه منابع" : "All"} ({formatNumber(sources.length, lang)})
           </button>
-          {(['broadcast_channel', 'supergroup', 'forum', 'group'] as TelegramPeerType[]).map(
-            (pt) => {
-              const info = PEER_TYPE_LABELS[pt];
-              return (
-                <button
-                  key={pt}
-                  type="button"
-                  onClick={() => setPeerFilter(pt)}
-                  className={`h-9 px-3 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                    peerFilter === pt
-                      ? 'bg-[#5F978B] text-white'
-                      : 'bg-white border border-[#E1EBE5] text-[#718780] hover:text-[#263D38]'
-                  }`}
-                >
-                  {isFa ? info.fa : info.en}
-                </button>
-              );
-            }
-          )}
+          {(
+            [
+              "broadcast_channel",
+              "supergroup",
+              "forum",
+              "group",
+            ] as TelegramPeerType[]
+          ).map((pt) => {
+            const info = PEER_TYPE_LABELS[pt];
+            return (
+              <button
+                key={pt}
+                type="button"
+                onClick={() => setPeerFilter(pt)}
+                className={`h-9 px-3 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                  peerFilter === pt
+                    ? "bg-[#5F978B] text-white"
+                    : "bg-white border border-[#E1EBE5] text-[#718780] hover:text-[#263D38]"
+                }`}
+              >
+                {isFa ? info.fa : info.en}
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -145,7 +153,7 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {filteredSources.map((src) => {
           const peerInfo = PEER_TYPE_LABELS[src.peerType];
-          const isActive = src.monitoringStatus === 'active';
+          const isActive = src.monitoringStatus === "active";
 
           return (
             <div
@@ -165,29 +173,29 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                         {src.isPublic ? (
                           <>
                             <Unlock className="w-3 h-3 text-[#5F978B]" />
-                            <span>{isFa ? 'عمومی' : 'Public'}</span>
+                            <span>{isFa ? "عمومی" : "Public"}</span>
                           </>
                         ) : (
                           <>
                             <Lock className="w-3 h-3 text-[#477D72]" />
-                            <span>{isFa ? 'خصوصی' : 'Private'}</span>
+                            <span>{isFa ? "خصوصی" : "Private"}</span>
                           </>
                         )}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold ${
                           isActive
-                            ? 'bg-[#D9EEE5] text-[#263D38]'
-                            : 'bg-[#F5F0DE] text-[#718780]'
+                            ? "bg-[#D9EEE5] text-[#263D38]"
+                            : "bg-[#F5F0DE] text-[#718780]"
                         }`}
                       >
                         {isActive
                           ? isFa
-                            ? 'در حال پایش زنده'
-                            : 'Monitoring Active'
+                            ? "در حال پایش زنده"
+                            : "Monitoring Active"
                           : isFa
-                          ? 'پایش متوقف‌شده'
-                          : 'Monitoring Paused'}
+                            ? "پایش متوقف‌شده"
+                            : "Monitoring Paused"}
                       </span>
                     </div>
 
@@ -207,7 +215,8 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                       <span className="inline-flex items-center gap-1 tabular-nums-fa">
                         <Users className="w-3.5 h-3.5 text-[#5F978B]" />
                         <span>
-                          {formatNumber(src.memberCount, lang)} {isFa ? 'عضو' : 'members'}
+                          {formatNumber(src.memberCount, lang)}{" "}
+                          {isFa ? "عضو" : "members"}
                         </span>
                       </span>
                     </div>
@@ -216,13 +225,15 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
 
                 {/* Linked Discussion Relationship Box (Strictly a Relationship, not a peer type) */}
                 {src.linkedDiscussion.hasLinkedDiscussion && (
-                  <div className="p-2.5 rounded-xl bg-[#E8F0F8]/70 border border-[#E1EBE5] flex items-center justify-between gap-2 text-xs">
+                  <div className="p-2.5 rounded-xl bg-[var(--color-powder-blue)] border border-[#E1EBE5] flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Link2 className="w-4 h-4 text-[#477D72] shrink-0" />
                       <div className="truncate">
                         <span className="font-bold text-[#263D38]">
-                          {isFa ? 'رابطه گروه گفتگوی متصل:' : 'Linked Discussion Relationship:'}
-                        </span>{' '}
+                          {isFa
+                            ? "رابطه گروه گفت‌وگوی متصل:"
+                            : "Linked Discussion Relationship:"}
+                        </span>{" "}
                         <span className="text-[#718780]">
                           {isFa
                             ? src.linkedDiscussion.discussionTitleFa
@@ -243,7 +254,7 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                       {formatNumber(src.extractedOffersCount, lang)}
                     </div>
                     <div className="text-[10px] text-[#718780]">
-                      {isFa ? 'پیشنهاد استخراج‌شده' : 'Extracted Offers'}
+                      {isFa ? "پیشنهاد استخراج‌شده" : "Extracted Offers"}
                     </div>
                   </div>
                   <div className="bg-[#F7FAF8] rounded-xl p-2 border border-[#E1EBE5]">
@@ -251,7 +262,7 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                       {formatPercent(src.matchPrecisionPercent, lang)}
                     </div>
                     <div className="text-[10px] text-[#718780]">
-                      {isFa ? 'دقت استخراج' : 'Parser Precision'}
+                      {isFa ? "دقت استخراج" : "Parser Precision"}
                     </div>
                   </div>
                   <div className="bg-[#F7FAF8] rounded-xl p-2 border border-[#E1EBE5]">
@@ -259,7 +270,7 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                       {isFa ? src.lastSyncedFa : src.lastSyncedEn}
                     </div>
                     <div className="text-[10px] text-[#718780]">
-                      {isFa ? 'آخرین همگام‌سازی' : 'Last Synced'}
+                      {isFa ? "آخرین همگام‌سازی" : "Last Synced"}
                     </div>
                   </div>
                 </div>
@@ -270,13 +281,13 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                 <div className="flex items-center gap-1 text-[11px] text-[#718780]">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#5F978B]" />
                   <span>
-                    {src.resolutionOrigin === 'backend_mtproto'
+                    {src.resolutionOrigin === "backend_mtproto"
                       ? isFa
-                        ? 'تاییدشده (نمونه بک‌اند)'
-                        : 'Verified (Sample Backend)'
+                        ? "تأییدشده (نمونه بک‌اند)"
+                        : "Verified (Sample Backend)"
                       : isFa
-                      ? 'شبیه‌سازی فرانت‌اند'
-                      : 'Simulated Frontend'}
+                        ? "شبیه‌سازی فرانت‌اند"
+                        : "Simulated Frontend"}
                   </span>
                 </div>
 
@@ -284,17 +295,17 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleSourceMonitoring(src.id)}
-                    className="min-h-[34px] px-2.5 rounded-xl bg-[#F7FAF8] hover:bg-[#D9EEE5] border border-[#E1EBE5] text-xs font-bold text-[#263D38] flex items-center gap-1 cursor-pointer"
+                    className="min-h-[44px] px-2.5 rounded-xl bg-[#F7FAF8] hover:bg-[#D9EEE5] border border-[#E1EBE5] text-xs font-bold text-[#263D38] flex items-center gap-1 cursor-pointer"
                   >
                     {isActive ? (
                       <>
                         <PauseCircle className="w-3.5 h-3.5 text-[#477D72]" />
-                        <span>{isFa ? 'توقف' : 'Pause'}</span>
+                        <span>{isFa ? "توقف" : "Pause"}</span>
                       </>
                     ) : (
                       <>
                         <PlayCircle className="w-3.5 h-3.5 text-[#5F978B]" />
-                        <span>{isFa ? 'فعال‌سازی' : 'Resume'}</span>
+                        <span>{isFa ? "فعال‌سازی" : "Resume"}</span>
                       </>
                     )}
                   </button>
@@ -302,8 +313,8 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteSource(src.id)}
-                    className="min-h-[34px] min-w-[34px] rounded-xl bg-[#F7FAF8] hover:bg-[#F7EAE2] border border-[#E1EBE5] flex items-center justify-center text-[#718780] hover:text-[#263D38] cursor-pointer"
-                    title={isFa ? 'حذف منبع' : 'Remove Source'}
+                    className="min-h-[44px] min-w-[34px] rounded-xl bg-[#F7FAF8] hover:bg-[#F7EAE2] border border-[#E1EBE5] flex items-center justify-center text-[#718780] hover:text-[#263D38] cursor-pointer"
+                    title={isFa ? "حذف منبع" : "Remove Source"}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -311,9 +322,9 @@ export const TelegramSourcesPage: React.FC<TelegramSourcesPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectSource(src.id)}
-                    className="min-h-[34px] px-3 rounded-xl bg-[#5F978B] hover:bg-[#477D72] text-xs font-bold text-white cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-xl bg-[#5F978B] hover:bg-[#477D72] text-xs font-bold text-white cursor-pointer"
                   >
-                    {isFa ? 'جزئیات منبع' : 'Details'}
+                    {isFa ? "جزئیات منبع" : "Details"}
                   </button>
                 </div>
               </div>

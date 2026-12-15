@@ -257,7 +257,7 @@ export const PriceComparisonPage: React.FC<PriceComparisonPageProps> = ({
                         {isBest && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#D9EEE5] text-[#263D38] text-xs font-extrabold">
                             <Award className="w-3.5 h-3.5 text-[#477D72]" />
-                            <span>{isFa ? 'ارزان‌ترین پیشنهاد تاییدشده' : 'Best Price Offer'}</span>
+                            <span>{isFa ? 'ارزان‌ترین پیشنهاد تأییدشده' : 'Best Price Offer'}</span>
                           </span>
                         )}
                         <span className="text-sm font-extrabold text-[#263D38] inline-flex items-center gap-1">
@@ -346,7 +346,7 @@ export const PriceComparisonPage: React.FC<PriceComparisonPageProps> = ({
                           className="min-h-[38px] px-4 rounded-xl bg-[#5F978B] hover:bg-[#477D72] text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <MessageSquare className="w-3.5 h-3.5" />
-                          <span>{isFa ? 'شروع گفتگو با فروشنده' : 'Chat with Seller'}</span>
+                          <span>{isFa ? 'شروع گفت‌وگو با فروشنده' : 'Chat with Seller'}</span>
                         </button>
                       )}
                     </div>

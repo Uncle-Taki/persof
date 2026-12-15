@@ -34,7 +34,7 @@ export const ConversationsPage: React.FC<ConversationsPageProps> = ({
       bg: 'bg-[#D9EEE5]',
     },
     confirmed: {
-      fa: 'تایید موجودی و پیش‌فاکتور',
+      fa: 'تأیید موجودی و پیش‌فاکتور',
       en: 'Confirmed & Reserved',
       bg: 'bg-[#E8F0F8]',
     },
@@ -71,7 +71,7 @@ export const ConversationsPage: React.FC<ConversationsPageProps> = ({
             <MessageSquare className="w-5 h-5 text-[#477D72]" />
             <h1 className="text-base sm:text-lg font-extrabold text-[#263D38]">
               {isFa
-                ? 'گفتگوها و استعلام‌های خرید از فروشندگان تلگرام'
+                ? 'گفت‌وگوها و استعلام‌های خرید از فروشندگان تلگرام'
                 : 'Seller Conversations & Purchase Inquiries'}
             </h1>
             <span className="px-2 py-0.5 rounded-md bg-white/80 text-[10px] font-bold text-[#477D72]">
@@ -100,7 +100,7 @@ export const ConversationsPage: React.FC<ConversationsPageProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               isFa
-                ? 'جستجو در نام محصول یا فروشنده...'
+                ? 'جست‌وجو در نام محصول یا فروشنده...'
                 : 'Search product or seller name...'
             }
             className={`w-full h-10 rounded-xl bg-white border border-[#E1EBE5] focus:border-[#5F978B] focus:outline-none text-xs text-[#263D38] ${
@@ -119,7 +119,7 @@ export const ConversationsPage: React.FC<ConversationsPageProps> = ({
                 : 'bg-white border border-[#E1EBE5] text-[#718780] hover:text-[#263D38]'
             }`}
           >
-            {isFa ? 'همه گفتگوها' : 'All'} ({formatNumber(conversations.length, lang)})
+            {isFa ? 'همه گفت‌وگوها' : 'All'} ({formatNumber(conversations.length, lang)})
           </button>
           {(['price_quoted', 'confirmed', 'awaiting_reply'] as const).map((st) => (
             <button

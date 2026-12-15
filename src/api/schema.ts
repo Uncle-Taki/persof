@@ -138,7 +138,8 @@ export interface paths {
         get: operations["getProduct"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a catalog product and its bookmarks; retain offer text */
+        delete: operations["deleteProduct"];
         options?: never;
         head?: never;
         /** Update a healthcare catalog product */
@@ -188,6 +189,23 @@ export interface paths {
         };
         /** Get offer by ID with explainable score breakdown */
         get: operations["getOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers/{id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get raw source text for a currently accessible offer */
+        get: operations["getOfferMessage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -258,6 +276,23 @@ export interface paths {
         put?: never;
         /** Pause an ongoing conversation */
         post: operations["pauseConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a paused conversation */
+        post: operations["resumeConversation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -396,6 +431,127 @@ export interface paths {
         get: operations["getSourceCapabilities"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/crawls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a persistent date-based source history crawl (administrators only)
+         * @description Collect from midnight Asia/Tehran on the Gregorian start_date through the server acceptance time. The end time remains fixed across retries.
+         */
+        post: operations["createSourceCrawl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/crawls/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Get the latest source history crawl (administrators only) */
+        get: operations["getLatestSourceCrawl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/crawls/{jobId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause a source history crawl (administrators only) */
+        post: operations["pauseSourceCrawl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/crawls/{jobId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a source history crawl (administrators only) */
+        post: operations["resumeSourceCrawl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/crawls/{jobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a source history crawl (administrators only) */
+        post: operations["cancelSourceCrawl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/crawls/{jobId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry a source history crawl (administrators only) */
+        post: operations["retrySourceCrawl"];
         delete?: never;
         options?: never;
         head?: never;
@@ -706,6 +862,53 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SourceCrawlResponse: {
+            success: boolean;
+            data: components["schemas"]["SourceCrawl"];
+        };
+        SourceCrawl: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** Format: uuid */
+            source_id: string;
+            /** Format: uuid */
+            requested_by: string;
+            /** Format: date-time */
+            start_at: string;
+            /** Format: date-time */
+            end_at: string;
+            /** Format: date-time */
+            available_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "paused" | "waiting" | "failed" | "completed" | "cancelled";
+            /** Format: date-time */
+            oldest_at: string | null;
+            last_error: string;
+            /** Format: int64 */
+            offset_id: number;
+            /** Format: int64 */
+            scanned: number;
+            /** Format: int64 */
+            new_count: number;
+            /** Format: int64 */
+            updated_count: number;
+            /** Format: int64 */
+            skipped_count: number;
+            /** Format: int64 */
+            attempts: number;
+        };
+        OfferMessage: {
+            text: string;
+            original_text?: string;
+            /** Format: date-time */
+            edited_at?: string;
+        };
         ResolveSourceRequest: {
             address: string;
             /** @enum {string} */
@@ -821,6 +1024,9 @@ export interface components {
             seller_city?: string;
             seller_area?: string;
             listing_status: string;
+            price_basis?: string;
+            pack_size?: number | null;
+            source?: components["schemas"]["OfferSourceSummary"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -838,6 +1044,16 @@ export interface components {
              * @description Legacy attribution only; newly ingested shared listings have no buyer owner.
              */
             owner_id?: string;
+        };
+        OfferSourceSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            username?: string;
+            /** Format: int64 */
+            telegram_peer_id: number;
+            source_type: string;
+            access_type: string;
         };
         ScoreBreakdown: {
             final_score: number;
@@ -1307,6 +1523,47 @@ export interface operations {
             };
         };
     };
+    deleteProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid product ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Product not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateProduct: {
         parameters: {
             query?: never;
@@ -1370,6 +1627,8 @@ export interface operations {
             query?: {
                 product_id?: string;
                 brand?: string;
+                category?: string;
+                search?: string;
                 condition?: string;
                 min_price?: number;
                 max_price?: number;
@@ -1406,6 +1665,59 @@ export interface operations {
         responses: {
             /** @description Offer details with score breakdown */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOfferMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current message and first-seen text when different; no sender metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OfferMessage"];
+                    };
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Offer inaccessible or source message unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source message deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source message storage unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1487,6 +1799,26 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Conversation paused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resumeConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversation resumed */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1688,6 +2020,364 @@ export interface operations {
         responses: {
             /** @description Ingestion capabilities */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createSourceCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    start_date: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Job persisted and queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCrawlResponse"];
+                };
+            };
+            /** @description Invalid date or identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role or CSRF token required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or job not found in the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unfinished job exists, the source is inactive, or the transition is invalid */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getLatestSourceCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest job or an explicit null job when none exists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            job: components["schemas"]["SourceCrawl"] | null;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid date or identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role or CSRF token required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or job not found in the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unfinished job exists, the source is inactive, or the transition is invalid */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pauseSourceCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated persisted job; the original date range and checkpoint are preserved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCrawlResponse"];
+                };
+            };
+            /** @description Invalid date or identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role or CSRF token required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or job not found in the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unfinished job exists, the source is inactive, or the transition is invalid */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resumeSourceCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated persisted job; the original date range and checkpoint are preserved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCrawlResponse"];
+                };
+            };
+            /** @description Invalid date or identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role or CSRF token required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or job not found in the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unfinished job exists, the source is inactive, or the transition is invalid */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelSourceCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated persisted job; the original date range and checkpoint are preserved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCrawlResponse"];
+                };
+            };
+            /** @description Invalid date or identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role or CSRF token required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or job not found in the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unfinished job exists, the source is inactive, or the transition is invalid */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retrySourceCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated persisted job; the original date range and checkpoint are preserved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCrawlResponse"];
+                };
+            };
+            /** @description Invalid date or identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role or CSRF token required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or job not found in the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unfinished job exists, the source is inactive, or the transition is invalid */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2286,7 +2976,7 @@ export interface operations {
             content: {
                 "application/json": {
                     current_password: string;
-                    /** @description 12–72 UTF-8 bytes enforced by backend */
+                    /** @description 8–64 Unicode characters enforced by backend */
                     password: string;
                 };
             };
@@ -2428,7 +3118,7 @@ export interface operations {
                     full_name?: string;
                     /** @enum {string} */
                     role: "super_admin" | "admin" | "buyer";
-                    /** @description 12–72 UTF-8 bytes enforced by backend */
+                    /** @description 8–64 Unicode characters enforced by backend */
                     password: string;
                 };
             };
@@ -2647,7 +3337,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description 12–72 UTF-8 bytes enforced by backend */
+                    /** @description 8–64 Unicode characters enforced by backend */
                     password: string;
                 };
             };

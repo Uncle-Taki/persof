@@ -11,6 +11,8 @@ export type Resolution = components["schemas"]["ResolveSourceResponse"];
 export type Account = components["schemas"]["Account"];
 export type Preferences = components["schemas"]["Preferences"];
 export type InterestFilters = components["schemas"]["UpdateInterestRequest"];
+export type SourceCrawl = components["schemas"]["SourceCrawl"];
+export type SourceCrawlAction = "pause" | "resume" | "cancel" | "retry";
 export type SourceAssignments = {
   source_id: string;
   workspace_id: string;
@@ -54,6 +56,7 @@ export class ApiClient {
       },
       signal: options.signal ?? AbortSignal.timeout(45000),
     });
+    if (response.status === 204) return { data: undefined as T };
     const body = await response.json().catch(() => null);
     if (!response.ok || !body?.success)
       throw new ApiError(
@@ -117,18 +120,42 @@ export class ApiClient {
       body: JSON.stringify({ password }),
     });
   session = () => this.request<Session>("/session");
-  products = () => this.request<CatalogProduct[]>("/products?limit=100");
+  products = (query?: URLSearchParams | string) =>
+    this.request<CatalogProduct[]>(
+      "/products" +
+        (query
+          ? typeof query === "string"
+            ? query.startsWith("?")
+              ? query
+              : `?${query}`
+            : `?${query.toString()}`
+          : "?limit=20"),
+    );
   product = (id: string) => this.request<CatalogProduct>(`/products/${id}`);
+  offerMessage = (id: string) => this.request<components["schemas"]["OfferMessage"]>(`/offers/${id}/message`);
   offer = (id: string) => this.request<{ offer: Offer; score_breakdown: components["schemas"]["ScoreBreakdown"] }>(`/offers/${id}`);
   source = (id: string) => this.request<Source>(`/sources/${id}`);
   createProduct = (data: components["schemas"]["CreateProductRequest"]) =>
     this.request<CatalogProduct>("/products", { method: "POST", body: JSON.stringify(data) });
+  deleteProduct = (id: string) => this.request<void>(`/products/${id}`, { method: "DELETE" });
   updateProduct = (id: string, data: components["schemas"]["UpdateProductRequest"]) =>
     this.request<CatalogProduct>(`/products/${id}`, { method: "PATCH", body: JSON.stringify(data) });
   offers = (query: URLSearchParams) =>
     this.request<ScoredOffer[]>(`/offers?${query}`);
   interests = () => this.request<Interest[]>("/interests");
   sources = () => this.request<Source[]>("/sources");
+  latestSourceCrawl = (id: string) =>
+    this.request<{ job: SourceCrawl | null }>(`/sources/${id}/crawls/latest`);
+  startSourceCrawl = (id: string, start_date: string) =>
+    this.request<SourceCrawl>(`/sources/${id}/crawls`, {
+      method: "POST",
+      body: JSON.stringify({ start_date }),
+    });
+  sourceCrawlAction = (id: string, jobId: string, action: SourceCrawlAction) =>
+    this.request<SourceCrawl>(`/sources/${id}/crawls/${jobId}/${action}`, {
+      method: "POST",
+      body: "{}",
+    });
   assignments = (id: string) =>
     this.request<SourceAssignments>(`/sources/${id}/assignments`);
   replaceAssignments = (id: string, buyer_ids: string[], version: number) =>
@@ -136,8 +163,17 @@ export class ApiClient {
       method: "PUT",
       body: JSON.stringify({ buyer_ids, version }),
     });
-  conversations = () =>
-    this.request<Conversation[]>("/conversations?limit=100");
+  conversations = (query?: URLSearchParams | string) =>
+    this.request<Conversation[]>(
+      "/conversations" +
+        (query
+          ? typeof query === "string"
+            ? query.startsWith("?")
+              ? query
+              : `?${query}`
+            : `?${query.toString()}`
+          : "?limit=20"),
+    );
   gateway = () =>
     this.request<{
       connected: boolean;
@@ -177,7 +213,7 @@ export class ApiClient {
     this.request<{ conversation: Conversation; messages: Message[] }>(
       `/conversations/${id}`,
     );
-  action = (id: string, action: "approve" | "pause" | "close") =>
+  action = (id: string, action: "approve" | "pause" | "resume" | "close") =>
     this.request(`/conversations/${id}/${action}`, { method: "POST" });
   statistics = (id: string) =>
     this.request<components["schemas"]["PriceStatistics"]>(

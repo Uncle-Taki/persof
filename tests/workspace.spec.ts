@@ -9,14 +9,14 @@ async function signIn(page: Page) {
   await page.goto("/");
   await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Connect securely" }).click();
+  await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.locator(".live-header")).toBeVisible();
   const session = await (await page.request.get("/api/v1/session")).json();
   if (session.data.user.preferences.language === "fa") {
     await page.getByRole("button", { name: "تغییر زبان", exact: true }).click();
   }
   await expect(
-    page.getByRole("heading", { name: "Healthcare offers", exact: true }),
+    page.getByRole("heading", { name: "Offers", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Mock connection", { exact: true }),
@@ -45,7 +45,7 @@ test.describe("server-backed workspace", () => {
     await page.goto("/");
     await page.getByLabel("Username", { exact: true }).fill("invalid");
     await page.getByLabel("Password", { exact: true }).fill("invalid-password");
-    await page.getByRole("button", { name: "Connect securely" }).click();
+    await page.getByRole("button", { name: "Log in" }).click();
     await expect(page.getByRole("alert")).toContainText(
       "Invalid username or password",
     );
@@ -74,16 +74,21 @@ test.describe("server-backed workspace", () => {
   test("persists interest changes across reload", async ({ page }) => {
     await signIn(page);
     await page.getByTestId("workspace-tab-interests").click();
-    const card = page.locator(".live-catalog-card").last();
-    await expect(card).toBeVisible();
-    const button = card.locator('[data-testid^="interest-toggle-"]');
-    const saved = await button.innerText();
-    await button.click();
-    await expect(button).toHaveText(saved.trim() === "Saved" ? "Add" : "Saved");
+    await page.getByRole("button", {name:"Add product", exact:true}).click();
+    const picker = page.getByRole("dialog", {name:"Add product", exact:true});
+    const option = picker.locator(".live-product-option").filter({has: page.getByRole("button", {name:"Add", exact:true})}).first();
+    const name = await option.locator("strong").innerText();
+    await option.getByRole("button", {name:"Add", exact:true}).click();
+    await expect(option.getByRole("button", {name:"Bookmarked", exact:true})).toBeDisabled();
+    await page.keyboard.press("Escape");
     await page.reload();
-    await expect(
-      page.locator(".live-catalog-card").last().locator('[data-testid^="interest-toggle-"]'),
-    ).toHaveText(saved.trim() === "Saved" ? "Add" : "Saved");
+    const card = page.locator(".live-catalog-card").filter({has: page.getByRole("heading", {name, exact:true})});
+    await expect(card).toBeVisible();
+    await card.locator("summary").click();
+    await card.getByRole("button", {name:"Remove interest", exact:true}).click();
+    await expect(card).toHaveCount(0);
+    await page.reload();
+    await expect(card).toHaveCount(0);
   });
   test("resolves a source through the gateway and persists pause/resume", async ({
     page,

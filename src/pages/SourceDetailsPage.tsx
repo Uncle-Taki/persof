@@ -156,7 +156,7 @@ export const SourceDetailsPage: React.FC<SourceDetailsPageProps> = ({
               <Link2 className="w-4 h-4 text-[#477D72]" />
               <span>
                 {isFa
-                  ? 'وضعیت رابطه گروه گفتگوی متصل (Linked Discussion Relationship)'
+                  ? 'گروه گفت‌وگوی متصل به کانال'
                   : 'Linked Discussion Relationship Status'}
               </span>
             </span>
@@ -166,7 +166,7 @@ export const SourceDetailsPage: React.FC<SourceDetailsPageProps> = ({
               </span>
             ) : (
               <span className="px-2.5 py-0.5 rounded-md bg-white text-xs font-semibold text-[#718780]">
-                {isFa ? 'بدون گروه گفتگوی متصل مجزا' : 'No Linked Discussion Group'}
+                {isFa ? 'بدون گروه گفت‌وگوی متصل مجزا' : 'No Linked Discussion Group'}
               </span>
             )}
           </div>
@@ -226,7 +226,7 @@ export const SourceDetailsPage: React.FC<SourceDetailsPageProps> = ({
             </div>
             <div className="text-xs font-extrabold text-[#263D38] mt-1 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#5F978B]" />
-              <span>{isFa ? 'دسترسی تاییدشده' : 'Verified Access'}</span>
+              <span>{isFa ? 'دسترسی تأییدشده' : 'Verified Access'}</span>
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-[#F7FAF8] border border-[#E1EBE5]">
@@ -281,7 +281,7 @@ export const SourceDetailsPage: React.FC<SourceDetailsPageProps> = ({
         {sourceOffers.length === 0 ? (
           <div className="rounded-2xl bg-white border border-[#E1EBE5] p-6 text-center text-xs text-[#718780]">
             {isFa
-              ? 'هنوز پیشنهادی از این منبع در لیست فعلی ثبت نشده است.'
+              ? 'هنوز پیشنهادی از این منبع در فهرست فعلی ثبت نشده است.'
               : 'No offers currently listed for this source.'}
           </div>
         ) : (

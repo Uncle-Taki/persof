@@ -78,7 +78,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     ? 'داروی نسخه‌ای محدود (نیازمند مجوز داروخانه)'
                     : 'Prescription Restricted (Pharmacy License Required)'
                   : isFa
-                  ? 'عرضه مجاز (OTC / تجهیزات سلامت)'
+                  ? 'داروی بدون نسخه یا تجهیزات سلامت'
                   : 'Authorized Supply (OTC / Medical)'}
               </span>
             </div>
@@ -189,7 +189,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             <div>
               <div className="font-extrabold">
                 {isFa
-                  ? 'محدودیت نظارتی داروهای نسخه‌ای (Rx)'
+                  ? 'محدودیت خرید داروهای نسخه‌ای'
                   : 'Prescription-Only Regulatory Restriction (Rx)'}
               </div>
               <p className="mt-0.5 leading-relaxed">
@@ -314,7 +314,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       className="min-h-[36px] px-3.5 rounded-xl bg-[#5F978B] hover:bg-[#477D72] text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{isFa ? 'گفتگو و استعلام خرید' : 'Message Seller'}</span>
+                      <span>{isFa ? 'گفت‌وگو و استعلام خرید' : 'Message Seller'}</span>
                     </button>
                   ) : (
                     <span className="px-2.5 py-1 rounded-lg bg-[#F7EAE2] text-[#263D38] text-[11px] font-bold">

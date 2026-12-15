@@ -212,7 +212,7 @@ export const BestOffersPage: React.FC<BestOffersPageProps> = ({
                 className={`absolute top-1/2 -translate-y-1/2 ${
                   isFa ? 'left-2' : 'right-2'
                 } text-[#718780] hover:text-[#263D38] cursor-pointer`}
-                aria-label="Clear search"
+                aria-label={isFa ? 'پاک کردن جست‌وجو' : 'Clear search'}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -406,7 +406,7 @@ export const BestOffersPage: React.FC<BestOffersPageProps> = ({
               onClick={() => setViewMode('offers')}
               className="text-xs font-bold text-[#477D72] hover:underline cursor-pointer"
             >
-              {isFa ? 'بازگشت به لیست پیشنهادها' : 'Back to Offers Feed'}
+              {isFa ? 'بازگشت به فهرست پیشنهادها' : 'Back to Offers Feed'}
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -469,7 +469,7 @@ export const BestOffersPage: React.FC<BestOffersPageProps> = ({
           </h3>
           <p className="text-xs text-[#718780] mt-1 leading-relaxed">
             {isFa
-              ? 'عبارت جستجو یا فیلتر دسته‌بندی و شهر را تغییر دهید یا کالای مورد نظر خود را به لیست پایش اضافه کنید.'
+              ? 'عبارت جست‌وجو یا فیلتر دسته‌بندی و شهر را تغییر دهید یا کالای مورد نظر خود را به فهرست پایش اضافه کنید.'
               : 'Try clearing your search query or city filter, or add a custom product to monitor.'}
           </p>
           <div className="mt-4 flex items-center justify-center gap-2">

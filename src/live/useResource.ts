@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
 export function useResource<T>(
   load: () => Promise<T>,
   dependencies: unknown[],
@@ -8,6 +9,7 @@ export function useResource<T>(
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(false);
   const generation = useRef(0);
+
   const refresh = useCallback(async () => {
     if (!enabled) return;
     const id = ++generation.current;
@@ -15,20 +17,36 @@ export function useResource<T>(
     setError(null);
     try {
       const result = await load();
-      if (id === generation.current) setValue(result);
+      if (id === generation.current) {
+        setValue(result);
+      }
     } catch (e) {
-      if (id === generation.current)
+      if (id === generation.current) {
         setError(e instanceof Error ? e : new Error(String(e)));
+      }
     } finally {
-      if (id === generation.current) setLoading(false);
+      if (id === generation.current) {
+        setLoading(false);
+      }
     }
   }, dependencies.concat(enabled));
+
   useEffect(() => {
-    setValue(null);
+    if (!enabled) {
+      setValue(null);
+      return;
+    }
     void refresh();
     return () => {
       generation.current++;
     };
-  }, [refresh]);
-  return { value, error, loading, refresh };
+  }, [refresh, enabled]);
+
+  return {
+    value,
+    error,
+    loading: loading && value === null,
+    isRefreshing: loading && value !== null,
+    refresh,
+  };
 }

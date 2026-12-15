@@ -10,7 +10,7 @@ async function login(page: Page, username: string, pass: string) {
   await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Password", { exact: true }).fill(pass);
   await page
-    .getByRole("button", { name: "Connect securely", exact: true })
+    .getByRole("button", { name: "Log in", exact: true })
     .click();
   await expect(page.locator(".live-header")).toBeVisible();
 }

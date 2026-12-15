@@ -61,7 +61,7 @@ export const InterestsPage: React.FC<InterestsPageProps> = ({
             <Heart className="w-5 h-5 text-[#477D72] fill-[#A9D5C5]" />
             <h1 className="text-base sm:text-lg font-extrabold text-[#263D38]">
               {isFa
-                ? 'علاقه‌مندی‌ها و پایش سقف قیمت خرید'
+                ? 'نشان‌ها و پایش سقف قیمت خرید'
                 : 'Watchlist Interests & Target Price Alerts'}
             </h1>
           </div>
@@ -89,7 +89,7 @@ export const InterestsPage: React.FC<InterestsPageProps> = ({
             <Heart className="w-6 h-6" />
           </div>
           <h2 className="text-base font-extrabold text-[#263D38]">
-            {isFa ? 'لیست علاقه‌مندی‌های شما خالی است' : 'Your Interests Watchlist is Empty'}
+            {isFa ? 'فهرست نشان‌های شما خالی است' : 'Your Interests Watchlist is Empty'}
           </h2>
           <p className="text-xs text-[#718780] mt-1">
             {isFa
@@ -159,7 +159,7 @@ export const InterestsPage: React.FC<InterestsPageProps> = ({
                         type="button"
                         onClick={() => onRemoveInterest(item.id)}
                         className="min-h-[34px] min-w-[34px] rounded-xl bg-[#F7FAF8] hover:bg-[#F7EAE2] border border-[#E1EBE5] flex items-center justify-center text-[#718780] hover:text-[#263D38] cursor-pointer transition-colors"
-                        title={isFa ? 'حذف از علاقه‌مندی‌ها' : 'Remove from watchlist'}
+                        title={isFa ? 'حذف از نشان‌ها' : 'Remove from watchlist'}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

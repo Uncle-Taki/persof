@@ -2,7 +2,7 @@ import { Language, OfferStatus, ProductCategory, TelegramPeerType } from '../typ
 
 export const CATEGORY_LABELS: Record<ProductCategory, { fa: string; en: string }> = {
   otc_medicine: {
-    fa: 'داروهای مجاز بدون نسخه',
+    fa: 'داروهای بدون نسخه',
     en: 'OTC Medications',
   },
   pharmacy_products: {
@@ -66,7 +66,7 @@ export const STATUS_LABELS: Record<OfferStatus, { fa: string; en: string; bg: st
 
 export const PEER_TYPE_LABELS: Record<TelegramPeerType, { fa: string; en: string; badgeBg: string }> = {
   broadcast_channel: {
-    fa: 'کانال انتشار',
+    fa: 'کانال',
     en: 'Broadcast Channel',
     badgeBg: 'bg-[#D9EEE5]',
   },
@@ -76,7 +76,7 @@ export const PEER_TYPE_LABELS: Record<TelegramPeerType, { fa: string; en: string
     badgeBg: 'bg-[#E8F0F8]',
   },
   forum: {
-    fa: 'فروم',
+    fa: 'گروه موضوعی',
     en: 'Forum',
     badgeBg: 'bg-[#EEE9F8]',
   },
@@ -91,7 +91,7 @@ export function getUI(lang: Language) {
   const isFa = lang === 'fa';
   return {
     appName: isFa ? 'پرسو' : 'Perso',
-    appSubtitle: isFa ? 'پایش هوشمند بازار تلگرام سلامت' : 'Intelligent Telegram Healthcare Market Monitor',
+    appSubtitle: isFa ? 'تلگرام تو، به سبک تو' : 'Your Telegram, Your Way',
     sampleDataBadge: isFa ? '«داده نمونه آزمایشی»' : '«Sample Test Data»',
     sampleDataNotice: isFa
       ? 'تمامی قیمت‌ها، فروشندگان، موجودی‌ها و تاریخ‌های انقضا در این نسخه پیش‌نمایش «داده نمونه آزمایشی» هستند و اطلاعات واقعی بازار محسوب نمی‌شوند.'
@@ -100,24 +100,24 @@ export function getUI(lang: Language) {
     sellModeInactive: isFa ? 'فروش (غیرفعال در نسخه اول)' : 'SELL (Inactive in v1)',
     nav: {
       bestOffers: isFa ? 'پیشنهادهای برتر' : 'Best Offers',
-      interests: isFa ? 'علاقه‌مندی‌ها' : 'Interests',
-      telegramSources: isFa ? 'منابع تلگرام' : 'Telegram Sources',
-      conversations: isFa ? 'گفتگوها' : 'Conversations',
+      interests: isFa ? 'نشان‌ها' : 'Bookmarks',
+      telegramSources: isFa ? 'منابع' : 'Sources',
+      conversations: isFa ? 'گفت‌وگوها' : 'Conversations',
       settings: isFa ? 'تنظیمات' : 'Settings',
     },
     welcome: {
-      greeting: isFa ? 'خوش آمدید به پایشگر هوشمند پرسو' : 'Welcome to Perso Market Intelligence',
+      greeting: isFa ? 'به پرسو خوش آمدید' : 'Welcome to Perso Market Intelligence',
       desc: isFa
         ? 'پایش لحظه‌ای کانال‌ها و گروه‌های تلگرامی تجهیزات پزشکی و محصولات داروخانه‌ای'
         : 'Real-time monitoring of Telegram groups & channels for pharmacy & medical supplies',
       statsSources: isFa ? 'منابع فعال تلگرام' : 'Active Sources',
       statsOffers: isFa ? 'پیشنهاد استخراج‌شده' : 'Extracted Offers',
-      statsMatch: isFa ? 'میانگین دقت تطبیق' : 'Avg Match Precision',
+      statsMatch: isFa ? 'میانگین امتیاز تطبیق' : 'Avg Match Precision',
       statsSavings: isFa ? 'مزیت قیمتی شناسایی‌شده' : 'Avg Price Advantage',
     },
     filters: {
       searchPlaceholder: isFa
-        ? 'جستجوی نام محصول، برند، مدل یا شهر فروشنده...'
+        ? 'جست‌وجوی نام محصول، برند، مدل یا شهر فروشنده...'
         : 'Search product name, brand, model, or seller city...',
       allCategories: isFa ? 'همه دسته‌ها' : 'All Categories',
       allCities: isFa ? 'همه شهرها' : 'All Cities',
@@ -137,11 +137,31 @@ export function getUI(lang: Language) {
       tehranLoc: isFa ? 'تهران،' : 'Tehran,',
       comparePrices: isFa ? 'مقایسه قیمت‌ها' : 'Compare Prices',
       productDetails: isFa ? 'جزئیات محصول' : 'Product Details',
-      startChat: isFa ? 'گفتگو با فروشنده' : 'Chat with Seller',
+      startChat: isFa ? 'گفت‌وگو با فروشنده' : 'Chat with Seller',
       minOrder: isFa ? 'حداقل سفارش:' : 'Min Order:',
       rxWarning: isFa
-        ? 'داروی نسخه‌ای — خرید عادی غیرفعال است (نیازمند تایید پروانه داروخانه)'
+        ? 'داروی نسخه‌ای؛ خرید عادی غیرفعال است و به تأیید پروانهٔ داروخانه نیاز دارد.'
         : 'Prescription Medicine — Ordinary purchase disabled (Requires verified pharmacy license)',
+    },
+    theme: {
+      title: isFa ? 'ظاهر برنامه' : 'Appearance & Theme',
+      subtitle: isFa
+        ? 'حالت روشن، تیره یا هماهنگ با دستگاه را انتخاب کنید.'
+        : 'Choose between Light, Dark, or System operating-system appearance',
+      system: isFa ? 'هماهنگ با سیستم' : 'System',
+      systemDesc: isFa
+        ? 'ظاهر برنامه با تنظیمات دستگاه شما هماهنگ می‌شود.'
+        : 'Automatically match your operating system theme',
+      light: isFa ? 'حالت روشن' : 'Light',
+      lightDesc: isFa
+        ? 'نمایش برنامه با پس‌زمینهٔ روشن'
+        : 'Soft clinical mint palette optimized for day-lit environments',
+      dark: isFa ? 'حالت تیره' : 'Dark',
+      darkDesc: isFa
+        ? 'نمایش برنامه با پس‌زمینهٔ تیره'
+        : 'Deep layered dark surfaces with WCAG AA contrast for reduced eye strain',
+      toggleAria: isFa ? 'تغییر حالت نمایش' : 'Toggle application theme',
+      currentTheme: isFa ? 'حالت نمایش فعلی:' : 'Current theme:',
     },
   };
 }

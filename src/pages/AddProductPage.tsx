@@ -130,7 +130,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
             <CheckCircle2 className="w-4 h-4 text-[#477D72] shrink-0" />
             <span>
               {isFa
-                ? 'محصول با موفقیت به کاتالوگ نمونه و لیست علاقه‌مندی‌ها اضافه شد!'
+                ? 'محصول به کاتالوگ نمونه و علاقه‌مندی‌ها اضافه شد.'
                 : 'Product added to sample catalog and watchlist interests!'}
             </span>
           </div>
@@ -153,7 +153,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-[#263D38] mb-1">
-                {isFa ? 'نام یا کد انگلیسی (اختیاری - BiDi)' : 'English Name / Model Code'}
+                {isFa ? 'نام یا کد انگلیسی (اختیاری)' : 'English Name / Model Code'}
               </label>
               <input
                 type="text"
@@ -192,7 +192,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 type="text"
                 value={brandFa}
                 onChange={(e) => setBrandFa(e.target.value)}
-                placeholder={isFa ? 'مثلاً: میکرولایف (Microlife)' : 'e.g. Microlife'}
+                placeholder={isFa ? 'مثلاً: میکرولایف' : 'e.g. Microlife'}
                 className="w-full h-10 px-3 rounded-xl bg-[#F7FAF8] border border-[#E1EBE5] focus:border-[#5F978B] focus:bg-white focus:outline-none text-xs text-[#263D38]"
               />
             </div>
@@ -207,7 +207,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 type="text"
                 value={modelSpecFa}
                 onChange={(e) => setModelSpecFa(e.target.value)}
-                placeholder={isFa ? 'مثلاً: دارای فناوری تشخیص آریتمی PAD' : 'e.g. With AFIB detection'}
+                placeholder={isFa ? 'مثلاً: امکان ذخیرهٔ نتایج اندازه‌گیری' : 'e.g. With AFIB detection'}
                 className="w-full h-10 px-3 rounded-xl bg-[#F7FAF8] border border-[#E1EBE5] focus:border-[#5F978B] focus:bg-white focus:outline-none text-xs text-[#263D38]"
               />
             </div>
@@ -276,7 +276,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
               <div className="text-xs">
                 <span className="font-extrabold text-[#263D38] block">
                   {isFa
-                    ? 'این کالا جزو داروهای نسخه‌ای (Rx) نیازمند مجوز رسمی داروخانه است'
+                    ? 'داروی نسخه‌ای است و به مجوز داروخانه نیاز دارد'
                     : 'This item is a Prescription-Only (Rx) medicine requiring verified pharmacy authorization'}
                 </span>
                 <span className="text-[#718780] mt-0.5 block">

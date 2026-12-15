@@ -29,7 +29,7 @@ export const ConversationDetailsPage: React.FC<ConversationDetailsPageProps> = (
 
   const quickTemplates = isFa
     ? [
-        'سلام، لطفاً تاریخ انقضا و شماره بچ (Batch Number) را تایید بفرمایید.',
+        'سلام، لطفاً تاریخ انقضا و شمارهٔ سری ساخت را تأیید کنید.',
         'آیا امکان ارسال فوری با پیک به داروخانه در تهران امروز وجود دارد؟',
         'لطفاً پیش‌فاکتور رسمی نمونه برای ۱۰ واحد صادر فرمایید.',
       ]

@@ -1,15 +1,19 @@
 import React from 'react';
 import {
-  Activity,
   ArrowLeft,
   ArrowRight,
   Globe,
+  Laptop,
+  Moon,
   Plus,
   Scale,
   ShieldCheck,
+  Sun,
 } from 'lucide-react';
 import { Language, ScreenId } from '../types/perso';
 import { getUI } from '../localization/translations';
+import { useTheme } from '../theme/ThemeContext';
+import { PersopLogo } from './PersopLogo';
 
 interface HeaderProps {
   lang: Language;
@@ -26,11 +30,11 @@ const SUB_SCREENS: Record<ScreenId, { fa: string; en: string } | null> = {
   conversations: null,
   settings: null,
   product_details: { fa: 'جزئیات محصول و مشخصات فنی', en: 'Product Details & Specs' },
-  price_comparison: { fa: 'مقایسه قیمت‌های بازار تلگرام', en: 'Telegram Price Comparison' },
+  price_comparison: { fa: 'مقایسه قیمت‌ها', en: 'Telegram Price Comparison' },
   add_product: { fa: 'افزودن محصول به پایشگر', en: 'Add Product to Monitor' },
   add_telegram_source: { fa: 'افزودن منبع تلگرام جدید', en: 'Add Telegram Source' },
   source_details: { fa: 'جزئیات منبع تلگرام', en: 'Telegram Source Details' },
-  conversation_details: { fa: 'جزئیات گفتگو با فروشنده', en: 'Seller Conversation Thread' },
+  conversation_details: { fa: 'جزئیات گفت‌وگو با فروشنده', en: 'Seller Conversation Thread' },
 };
 
 export const Header: React.FC<HeaderProps> = ({
@@ -43,6 +47,7 @@ export const Header: React.FC<HeaderProps> = ({
   const ui = getUI(lang);
   const isFa = lang === 'fa';
   const subTitle = SUB_SCREENS[currentScreen];
+  const { theme, resolvedTheme, cycleTheme } = useTheme();
 
   return (
     <header className="sticky top-0 z-30 h-12 bg-white/95 backdrop-blur-md border-b border-[#E1EBE5] px-3 sm:px-6 flex items-center justify-between gap-2">
@@ -63,19 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onNavigate('best_offers')}
             className="flex items-center gap-2 text-start cursor-pointer group shrink-0"
           >
-            <div className="w-8 h-8 rounded-xl bg-gradient-muted-teal flex items-center justify-center text-white shadow-xs shrink-0">
-              <Activity className="w-4 h-4" />
-            </div>
-            <div className="leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm sm:text-base font-extrabold tracking-tight text-[#263D38]">
-                  {ui.appName}
-                </span>
-                <span className="text-[10px] font-semibold text-[#477D72] bidi-ltr">
-                  Perso
-                </span>
-              </div>
-            </div>
+            <PersopLogo className="persop-logo--demo text-[#263D38]" />
           </button>
         )}
 
@@ -148,13 +141,51 @@ export const Header: React.FC<HeaderProps> = ({
 
         <div
           className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F7FAF8] border border-[#E1EBE5] text-[11px] text-[#263D38]"
-          title={isFa ? 'در نسخه اول فقط جریان خرید فعال است و بخش فروش غیرفعال می‌باشد' : 'First release focuses on BUY workflows only; SELL is inactive'}
+          title={isFa ? 'در این نسخه، بخش خرید فعال و بخش فروش غیرفعال است.' : 'First release focuses on BUY workflows only; SELL is inactive'}
         >
           <ShieldCheck className="w-3.5 h-3.5 text-[#5F978B]" />
           <span className="font-bold text-[#477D72]">{ui.buyModeActive}</span>
           <span className="text-[#718780]">·</span>
           <span className="text-[#718780] line-through opacity-75">{isFa ? 'فروش' : 'SELL'}</span>
         </div>
+
+        <button
+          type="button"
+          onClick={cycleTheme}
+          data-testid="header-theme-toggle"
+          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#F7FAF8] hover:bg-[#D9EEE5] border border-[#E1EBE5] text-[11px] font-bold text-[#263D38] flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+          title={
+            isFa
+              ? `حالت نمایش: ${theme === 'system' ? 'سیستم' : theme === 'dark' ? 'تیره' : 'روشن'} (کلیک جهت تغییر)`
+              : `Theme: ${theme === 'system' ? 'System' : theme === 'dark' ? 'Dark' : 'Light'} (click to cycle)`
+          }
+          aria-label={
+            isFa
+              ? `تغییر حالت نمایش (حالت فعلی: ${theme === 'system' ? 'هماهنگ با سیستم' : theme === 'dark' ? 'تیره' : 'روشن'})`
+              : `Toggle application theme (current: ${theme})`
+          }
+        >
+          {theme === 'system' ? (
+            <Laptop className="w-3.5 h-3.5 text-[#5F978B]" />
+          ) : resolvedTheme === 'dark' ? (
+            <Moon className="w-3.5 h-3.5 text-[#5F978B]" />
+          ) : (
+            <Sun className="w-3.5 h-3.5 text-[#5F978B]" />
+          )}
+          <span>
+            {isFa
+              ? theme === 'system'
+                ? 'سیستم'
+                : theme === 'dark'
+                  ? 'تیره'
+                  : 'روشن'
+              : theme === 'system'
+                ? 'System'
+                : theme === 'dark'
+                  ? 'Dark'
+                  : 'Light'}
+          </span>
+        </button>
 
         <button
           type="button"

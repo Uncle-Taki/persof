@@ -465,7 +465,7 @@ export default function App() {
                 )
               );
               showToast(
-                'سقف قیمت هدف با موفقیت به‌روزرسانی شد.',
+                'سقف قیمت به‌روزرسانی شد.',
                 'Target price threshold updated.'
               );
             }}
@@ -510,7 +510,7 @@ export default function App() {
             }}
             onDeleteSource={(srcId) => {
               setSources((prev) => prev.filter((s) => s.id !== srcId));
-              showToast('منبع تلگرام از لیست پایش حذف شد.', 'Telegram source removed.');
+              showToast('منبع تلگرام از فهرست پایش حذف شد.', 'Telegram source removed.');
             }}
             onNavigate={navigateTo}
           />
@@ -522,7 +522,7 @@ export default function App() {
             onAddSource={(newSrc) => {
               setSources((prev) => [newSrc, ...prev]);
               showToast(
-                'منبع تلگرام جدید با موفقیت به پایشگر اضافه شد.',
+                'منبع تلگرام به پیش‌نمایش اضافه شد.',
                 'New Telegram source added to monitor.'
               );
             }}

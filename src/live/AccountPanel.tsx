@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { ApiClient, type Account, type Preferences } from "../api/client";
 import { useResource } from "./useResource";
+import { translateError } from "./translations";
+import { passwordLengthMessage, validPasswordLength } from "./password";
+import { useTheme, type ThemePreference } from "../theme/ThemeContext";
+
+const roleLabels: Record<string, [string, string]> = {
+  buyer: ["خریدار", "Buyer"],
+  admin: ["مدیر سیستم", "Admin"],
+  super_admin: ["مدیر ارشد", "Super admin"],
+};
 
 type Props = {
   api: ApiClient;
@@ -11,6 +20,7 @@ type Props = {
 };
 export function AccountPanel({ api, user, fa, saved, signedOut }: Props) {
   const t = (a: string, b: string) => (fa ? a : b);
+  const { theme, setTheme } = useTheme();
   const [name, setName] = useState(user.full_name || "");
   const [username, setUsername] = useState(user.username);
   const [email, setEmail] = useState(user.email || "");
@@ -38,7 +48,7 @@ export function AccountPanel({ api, user, fa, saved, signedOut }: Props) {
       setMessage(success);
     } catch (e) {
       setFailed(true);
-      setMessage(e instanceof Error ? e.message : "Request failed");
+      setMessage(translateError(e, fa));
     } finally {
       setBusy(false);
     }
@@ -46,9 +56,10 @@ export function AccountPanel({ api, user, fa, saved, signedOut }: Props) {
   return (
     <div className="live-account">
       <section className="live-panel">
-        <h2>{t("حساب من", "My account")}</h2>
+        <h2>{t("حساب کاربری", "Account")}</h2>
         <p>
-          {user.username} · <strong>{user.role}</strong>
+          <bdi dir="ltr">{user.username}</bdi> ·{" "}
+          <strong>{roleLabels[user.role]?.[fa ? 0 : 1] || user.role}</strong>
         </p>
         <form
           className="live-account-form"
@@ -93,12 +104,12 @@ export function AccountPanel({ api, user, fa, saved, signedOut }: Props) {
             />
           </label>
           <button className="live-primary" disabled={busy}>
-            {t("ذخیره مشخصات", "Save profile")}
+            {t("ذخیره", "Save profile")}
           </button>
         </form>
       </section>
       <section className="live-panel">
-        <h2>{t("تنظیمات شخصی", "Personal preferences")}</h2>
+        <h2>{t("ترجیحات", "Preferences")}</h2>
         <form
           className="live-account-form"
           onSubmit={(e) => {
@@ -122,6 +133,20 @@ export function AccountPanel({ api, user, fa, saved, signedOut }: Props) {
             >
               <option value="fa">فارسی</option>
               <option value="en">English</option>
+            </select>
+          </label>
+          <label>
+            {t("ظاهر", "Theme & appearance")}
+            <select
+              data-testid="account-theme-select"
+              value={theme}
+              onChange={(e) => setTheme(e.target.value as ThemePreference)}
+            >
+              <option value="system">
+                {t("خودکار", "System preference (auto)")}
+              </option>
+              <option value="light">{t("روشن", "Light theme")}</option>
+              <option value="dark">{t("تیره", "Dark theme")}</option>
             </select>
           </label>
           <label>
@@ -186,12 +211,12 @@ export function AccountPanel({ api, user, fa, saved, signedOut }: Props) {
           </label>
           <p>
             {t(
-              "شهر و محدوده برای مرحلهٔ فیلترهای خرید ذخیره می‌شوند.",
-              "City and area are saved for the upcoming buying filters.",
+              "فیلتر هر محصول را در «نشان‌ها» تنظیم کنید.",
+              "Set product filters in Bookmarks.",
             )}
           </p>
           <button className="live-primary" disabled={busy}>
-            {t("ذخیره تنظیمات", "Save preferences")}
+            {t("ذخیره", "Save preferences")}
           </button>
         </form>
       </section>
@@ -227,19 +252,18 @@ export function AccountPanel({ api, user, fa, saved, signedOut }: Props) {
               type="password"
               autoComplete="new-password"
               required
-              minLength={12}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                e.currentTarget.setCustomValidity(
+                  passwordLengthMessage(e.target.value, fa),
+                );
+                setPassword(e.target.value);
+              }}
             />
           </label>
-          <p>
-            {t(
-              "۱۲ تا ۷۲ بایت. پس از تغییر، دوباره وارد شوید.",
-              "12–72 UTF-8 bytes. Changing your password signs out every session.",
-            )}
-          </p>
+          <p>{t("۸ تا ۶۴ کاراکتر", "8–64 characters")}</p>
           <button className="live-secondary" disabled={busy}>
-            {t("تغییر رمز و خروج", "Change password and sign out")}
+            {t("تغییر رمز", "Change password")}
           </button>
         </form>
       </section>
@@ -286,20 +310,14 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
       setMessage(t("تغییرات ذخیره شد.", "Changes saved."));
     } catch (e) {
       setFailed(true);
-      setMessage(e instanceof Error ? e.message : "Request failed");
+      setMessage(translateError(e, fa));
     } finally {
       setBusy(false);
     }
   }
   return (
     <section className="live-panel">
-      <h2>{t("مدیریت کاربران", "User management")}</h2>
-      <p>
-        {t(
-          "مدیر فقط حساب‌های خریدار را مدیریت می‌کند.",
-          "Admins manage buyer accounts. Super admins also manage roles.",
-        )}
-      </p>
+      <h2>{t("کاربران", "User management")}</h2>
       <form
         className="live-account-form"
         onSubmit={(e) => {
@@ -316,7 +334,7 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
           });
         }}
       >
-        <h3>{t("کاربر جدید", "Create account")}</h3>
+        <h3>{t("حساب جدید", "Create account")}</h3>
         <label>
           {t("نام کاربری جدید", "New username")}
           <input
@@ -328,7 +346,7 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
           />
         </label>
         <label>
-          {t("نام کاربر جدید", "New display name")}
+          {t("نام نمایشی جدید", "New display name")}
           <input
             maxLength={200}
             value={draft.full_name}
@@ -336,7 +354,7 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
           />
         </label>
         <label>
-          {t("ایمیل کاربر جدید", "New email")}
+          {t("ایمیل حساب جدید", "New email")}
           <input
             dir="ltr"
             type="email"
@@ -345,7 +363,7 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
           />
         </label>
         <label>
-          {t("نقش کاربر جدید", "New role")}
+          {t("نقش حساب جدید", "New role")}
           <select
             value={draft.role}
             onChange={(e) =>
@@ -353,7 +371,9 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
             }
           >
             {roles.map((role) => (
-              <option key={role}>{role}</option>
+              <option key={role} value={role}>
+                {roleLabels[role]?.[fa ? 0 : 1] || role}
+              </option>
             ))}
           </select>
         </label>
@@ -363,10 +383,14 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
             dir="ltr"
             type="password"
             autoComplete="new-password"
-            minLength={12}
             required
             value={draft.password}
-            onChange={(e) => setDraft({ ...draft, password: e.target.value })}
+            onChange={(e) => {
+              e.currentTarget.setCustomValidity(
+                passwordLengthMessage(e.target.value, fa),
+              );
+              setDraft({ ...draft, password: e.target.value });
+            }}
           />
         </label>
         <button className="live-primary" disabled={busy}>
@@ -378,7 +402,7 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
       )}
       {users.error && (
         <p role="alert">
-          {users.error.message}{" "}
+          {translateError(users.error, fa)}{" "}
           <button onClick={() => void users.refresh()}>
             {t("تلاش مجدد", "Retry")}
           </button>
@@ -388,9 +412,12 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
         {(users.value?.data || []).map((account) => (
           <article key={account.id} className="live-user-row">
             <span>
-              <strong>{account.full_name || account.username}</strong>
+              <strong>
+                <bdi>{account.full_name || account.username}</bdi>
+              </strong>
               <br />
-              {account.username} · {account.role} ·{" "}
+              <bdi dir="ltr">{account.username}</bdi> ·{" "}
+              {roleLabels[account.role]?.[fa ? 0 : 1] || account.role} ·{" "}
               {account.active ? t("فعال", "Active") : t("غیرفعال", "Inactive")}
             </span>
             <button
@@ -401,7 +428,7 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
                 setMessage("");
               }}
             >
-              {t("ویرایش", "Edit")} {account.username}
+              {t("ویرایش", "Edit")} <bdi dir="ltr">{account.username}</bdi>
             </button>
           </article>
         ))}
@@ -430,7 +457,8 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
           }}
         >
           <h3>
-            {t("ویرایش حساب", "Edit account")}: {selected.username}
+            {t("ویرایش حساب", "Edit account")}:{" "}
+            <bdi dir="ltr">{selected.username}</bdi>
           </h3>
           <label>
             {t("نام کاربری حساب", "Account username")}
@@ -477,7 +505,9 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
               }
             >
               {roles.map((role) => (
-                <option key={role}>{role}</option>
+                <option key={role} value={role}>
+                  {roleLabels[role]?.[fa ? 0 : 1] || role}
+                </option>
               ))}
             </select>
           </label>
@@ -492,7 +522,7 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
             {t("حساب فعال", "Account active")}
           </label>
           <button className="live-primary" disabled={busy}>
-            {t("ذخیره حساب", "Save account")}
+            {t("ذخیره", "Save account")}
           </button>
           <button
             className="live-secondary"
@@ -507,14 +537,18 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
               dir="ltr"
               type="password"
               autoComplete="new-password"
-              minLength={12}
               value={reset}
-              onChange={(e) => setReset(e.target.value)}
+              onChange={(e) => {
+                e.currentTarget.setCustomValidity(
+                  passwordLengthMessage(e.target.value, fa),
+                );
+                setReset(e.target.value);
+              }}
             />
           </label>
           <button
             className="live-secondary"
-            disabled={busy || reset.length < 12}
+            disabled={busy || !validPasswordLength(reset)}
             type="button"
             onClick={() => {
               const id = selected.id;
@@ -525,7 +559,10 @@ function UsersPanel({ api, user, fa, signedOut }: Omit<Props, "saved">) {
               });
             }}
           >
-            {t("بازنشانی و لغو نشست‌ها", "Reset password and revoke sessions")}
+            {t(
+              "بازنشانی رمز و خروج از همهٔ دستگاه‌ها",
+              "Reset password and revoke sessions",
+            )}
           </button>
         </form>
       )}
