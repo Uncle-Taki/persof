@@ -21,7 +21,7 @@ export default defineConfig({
     launchOptions: chromePath ? { executablePath: chromePath } : {},
   },
   webServer: {
-    command: `API_PROXY_TARGET=http://127.0.0.1:3000 npm run dev -- --host 127.0.0.1 --port ${port}`,
+    command: `npm run dev -- --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
   },

@@ -79,7 +79,7 @@ test.describe("server-backed workspace", () => {
     const option = picker.locator(".live-product-option").filter({has: page.getByRole("button", {name:"Add", exact:true})}).first();
     const name = await option.locator("strong").innerText();
     await option.getByRole("button", {name:"Add", exact:true}).click();
-    await expect(option.getByRole("button", {name:"Bookmarked", exact:true})).toBeDisabled();
+    await expect(picker.locator(".live-product-option").filter({has: page.getByText(name, {exact:true})}).getByRole("button", {name:"Bookmarked", exact:true})).toBeDisabled();
     await page.keyboard.press("Escape");
     await page.reload();
     const card = page.locator(".live-catalog-card").filter({has: page.getByRole("heading", {name, exact:true})});
@@ -101,20 +101,19 @@ test.describe("server-backed workspace", () => {
     await page
       .getByRole("button", { name: "Resolve source", exact: true })
       .click();
-    await expect(page.locator(".live-resolution")).toContainText("supergroup");
+    await expect(page.locator(".live-resolution")).toContainText(/supergroup/i);
     await page.getByRole("button", { name: "Add source", exact: true }).click();
-    const card = page
-      .locator(".live-source-card")
-      .filter({ hasText: "supergroup" });
+    const card = page.locator(".live-source-card").filter({
+      hasText: "@tech_super_fixture",
+    });
     await expect(card).toBeVisible();
     await card.getByRole("button", { name: "Pause", exact: true }).click();
-    await expect(card).toContainText("paused");
+    const resume = card.getByRole("button", { name: "Resume", exact: true });
+    await expect(resume).toBeVisible();
     await page.reload();
-    await expect(
-      page.locator(".live-source-card").filter({ hasText: "supergroup" }),
-    ).toContainText("paused");
-    await card.getByRole("button", { name: "Resume", exact: true }).click();
-    await expect(card).toContainText("active");
+    await expect(resume).toBeVisible();
+    await resume.click();
+    await expect(card.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   });
   test("API failure never displays sample offers", async ({ page }) => {
     await page.route("**/api/v1/offers?**", (route) =>

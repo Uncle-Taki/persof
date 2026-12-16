@@ -50,7 +50,7 @@ test.describe("server-backed accounts", () => {
     await buyer
       .getByRole("button", { name: "Save profile", exact: true })
       .click();
-    await expect(buyer.getByRole("status")).toContainText("Profile saved");
+    await expect(buyer.getByRole("status").filter({ hasText: "Profile saved" })).toBeVisible();
     await buyer.getByLabel("Preferred city", { exact: true }).fill("تهران");
     await buyer
       .getByRole("combobox", { name: "Number format", exact: true })
@@ -58,7 +58,7 @@ test.describe("server-backed accounts", () => {
     await buyer
       .getByRole("button", { name: "Save preferences", exact: true })
       .click();
-    await expect(buyer.getByRole("status")).toContainText("Preferences saved");
+    await expect(buyer.getByRole("status").filter({ hasText: "Preferences saved" })).toBeVisible();
     await buyer.reload();
     await buyer.screenshot({
       path: "test-results/account-preferences.png",
