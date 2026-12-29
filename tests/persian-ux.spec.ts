@@ -72,6 +72,53 @@ test("buyers with no sources get assignment guidance, not an add-source instruct
   await expect(page.locator(".live-empty")).toContainText("مدیر سامانه");
 });
 
+test("purchase request preview is reachable from the normal Persian workspace on mobile", async ({ page }) => {
+  await workspace(page);
+  const requirementID = "00000000-0000-4000-8000-000000000021";
+  const preview = { requirement_id: requirementID, version: 1, raw_text: "۲۰ بسته دستکش متوسط تا هفته آینده در تهران", product_id: "p1", product_candidates: [{ product_id: "p1", name: "محصول نمونه", confidence: 1, reason: "catalog match" }], quantity: 20, unit: "pack", digest: "request-v1-digest", status: "draft", clarifications: [] };
+  const requirement = { id: requirementID, status: "draft", current_version: 1, current: preview, created_at: "2026-12-17T00:00:00Z", updated_at: "2026-12-17T00:00:00Z" };
+  await page.route("**/api/v1/requirements/preview", (route) => route.fulfill({ json: { success: true, data: { requirement, preview } } }));
+  await page.route(`**/api/v1/requirements/${requirementID}/confirm`, (route) => route.fulfill({ json: { success: true, data: { ...requirement, status: "confirmed", confirmed_version: 1, current: { ...preview, status: "confirmed" } } } }));
+  await page.route(`**/api/v1/requirements/${requirementID}/shortlist`, (route) => route.fulfill({ json: { success: true, data: { id: "run-1", requirement_id: requirementID, requirement_version: 1, abstained: false, reason: "comparable offers", uncertainty: "small sample", items: [{ offer_id: "offer-1", seller_id: 81001, rank: 1, rationale: "lowest comparable unit price", evidence: { source_message_id: "source-10", revision_at: "2026-12-16T00:00:00Z", content_hash: "hash-1", seller_city: "تهران" } }], alternatives: [{ key: "unit|toman|single", sample_size: 2, priced_size: 2, median_toman: 120000, reason: "selected comparable cohort" }] } } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator(".live-bottom-nav").getByRole("button", { name: "درخواست خرید", exact: true }).click();
+  await expect(page.locator("h1", { hasText: "درخواست خرید" })).toBeVisible();
+  const requestInput = page.getByLabel("نیاز خود را به فارسی بنویسید", { exact: true });
+  await expect(requestInput).toBeVisible();
+  await expect(page.getByText("خرید و تعهد مالی از این صفحه انجام نمی‌شود.", { exact: false })).toBeVisible();
+  await requestInput.fill("۲۰ بسته دستکش متوسط تا هفته آینده در تهران");
+  await page.getByRole("button", { name: "پیش‌نمایش درخواست", exact: true }).click();
+  await expect(page.getByText("پیش‌نمایش نسخه", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "تأیید همین نسخه", exact: true }).click();
+  await page.getByRole("button", { name: "مقایسهٔ پیشنهادها", exact: true }).click();
+  await expect(page.getByText("lowest comparable unit price")).toBeVisible();
+  await expect(page.getByText("source-10", { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("operator cancellation stays distinct from seller decline and uncertain delivery has no resend", async ({ page }) => {
+  await workspace(page);
+  const cancelled = { id: "cancelled-thread", product_id: "p1", seller_id: 81001, state: "CANCELLED", updated_at: "2026-12-17T00:00:00Z", missing_fields: [] };
+  const uncertain = { id: "uncertain-thread", product_id: "p1", seller_id: 81002, state: "WAITING_FOR_REPLY", updated_at: "2026-12-17T00:00:00Z", missing_fields: [] };
+  await page.route("**/api/v1/conversations?**", (route) => route.fulfill({ json: { success: true, data: [cancelled, uncertain], meta: { total: 2, limit: 20, offset: 0 } } }));
+  await page.route("**/api/v1/conversations/cancelled-thread", (route) => route.fulfill({ json: { success: true, data: { conversation: cancelled, messages: [] } } }));
+  await page.route("**/api/v1/conversations/uncertain-thread", (route) => route.fulfill({ json: { success: true, data: { conversation: uncertain, messages: [{ id: "m1", sender: "assistant", text: "synthetic prompt", sent_at: "2026-12-17T00:00:00Z", delivered: false, status: "uncertain", last_error: "Delivery outcome requires review" }] } } }));
+  await page.goto("/");
+  await page.getByTestId("workspace-tab-conversations").click();
+  const cancelledRow = page.locator(".live-conversation-row").filter({ hasText: "لغوشده توسط اپراتور" });
+  await expect(cancelledRow).toBeVisible();
+  await expect(cancelledRow).not.toContainText("ردشده");
+  await cancelledRow.click();
+  await expect(page.locator(".live-thread > .live-pill")).toContainText("لغوشده توسط اپراتور");
+  await expect(page.getByRole("button", { name: /بستن گفت‌وگو/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "همه گفت‌وگوها", exact: true }).click();
+  await page.locator(".live-conversation-row").nth(1).click();
+  await expect(page.getByText("خطا در ارسال پیام به تلگرام", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "بررسی مجدد", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /ارسال مجدد|Resend|تکرار ارسال/ })).toHaveCount(0);
+});
+
 test("filtered offers are distinguished from first-use empty state", async ({ page }) => {
   await workspace(page);
   await page.goto("/#tab=offers&category=medical_consumables");

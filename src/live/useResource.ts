@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+function sameDependencies(a: unknown[], b: unknown[]) {
+  return a.length === b.length && a.every((dep, i) => Object.is(dep, b[i]));
+}
+
 export function useResource<T>(
   load: () => Promise<T>,
   dependencies: unknown[],
@@ -9,6 +13,9 @@ export function useResource<T>(
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(false);
   const generation = useRef(0);
+  // Data is only current for the dependencies that produced it. When the query
+  // or the authenticated identity changes, the old value must not render.
+  const valueDependencies = useRef<unknown[] | null>(null);
 
   const refresh = useCallback(async () => {
     if (!enabled) return;
@@ -18,6 +25,7 @@ export function useResource<T>(
     try {
       const result = await load();
       if (id === generation.current) {
+        valueDependencies.current = dependencies.slice();
         setValue(result);
       }
     } catch (e) {
@@ -33,6 +41,7 @@ export function useResource<T>(
 
   useEffect(() => {
     if (!enabled) {
+      valueDependencies.current = null;
       setValue(null);
       return;
     }
@@ -42,11 +51,16 @@ export function useResource<T>(
     };
   }, [refresh, enabled]);
 
+  const current =
+    valueDependencies.current === null ||
+    sameDependencies(valueDependencies.current, dependencies);
+  const currentValue = current ? value : null;
+
   return {
-    value,
+    value: currentValue,
     error,
-    loading: loading && value === null,
-    isRefreshing: loading && value !== null,
+    loading: loading && currentValue === null,
+    isRefreshing: loading && currentValue !== null,
     refresh,
   };
 }

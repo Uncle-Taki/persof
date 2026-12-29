@@ -11,6 +11,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.locator(".live-header")).toBeVisible();
+  await expect(page.locator(".demo-return")).toHaveCount(0);
   const session = await (await page.request.get("/api/v1/session")).json();
   if (session.data.user.preferences.language === "fa") {
     await page.getByRole("button", { name: "تغییر زبان", exact: true }).click();
@@ -27,8 +28,11 @@ test("sample preview stays explicit and can return to the live login", async ({
 }) => {
   await page.goto("/?mode=demo");
   await expect(page.locator(".demo-return")).toBeVisible();
+  // Preview selection must not satisfy or leak into a live workspace assertion.
+  await expect(page.locator(".live-header")).toHaveCount(0);
   await page.locator(".demo-return").click();
   await expect(page.locator("#username")).toBeVisible();
+  await expect(page.locator(".live-header")).toHaveCount(0);
   await expect(page.locator(".live-offer")).toHaveCount(0);
 });
 test.describe("server-backed workspace", () => {
@@ -57,10 +61,12 @@ test.describe("server-backed workspace", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await signIn(page);
-    await expect(page.locator(".live-offer").first()).toBeVisible({
-      timeout: 20000,
-    });
-    await expect(page.locator(".live-offer").first()).toContainText("سرم نرمال سالین");
+    const offer = page
+      .locator(".live-offer")
+      .filter({ hasText: "سرم نرمال سالین" })
+      .first();
+    await expect(offer).toBeVisible({ timeout: 20000 });
+    await expect(offer).toContainText("سرم نرمال سالین");
     const product = await page
       .locator(".live-select option")
       .nth(1)
@@ -74,18 +80,35 @@ test.describe("server-backed workspace", () => {
   test("persists interest changes across reload", async ({ page }) => {
     await signIn(page);
     await page.getByTestId("workspace-tab-interests").click();
-    await page.getByRole("button", {name:"Add product", exact:true}).click();
-    const picker = page.getByRole("dialog", {name:"Add product", exact:true});
-    const option = picker.locator(".live-product-option").filter({has: page.getByRole("button", {name:"Add", exact:true})}).first();
+    await page
+      .getByRole("button", { name: "Add product", exact: true })
+      .click();
+    const picker = page.getByRole("dialog", {
+      name: "Add product",
+      exact: true,
+    });
+    const option = picker
+      .locator(".live-product-option")
+      .filter({ has: page.getByRole("button", { name: "Add", exact: true }) })
+      .first();
     const name = await option.locator("strong").innerText();
-    await option.getByRole("button", {name:"Add", exact:true}).click();
-    await expect(picker.locator(".live-product-option").filter({has: page.getByText(name, {exact:true})}).getByRole("button", {name:"Bookmarked", exact:true})).toBeDisabled();
+    await option.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(
+      picker
+        .locator(".live-product-option")
+        .filter({ has: page.getByText(name, { exact: true }) })
+        .getByRole("button", { name: "Bookmarked", exact: true }),
+    ).toBeDisabled();
     await page.keyboard.press("Escape");
     await page.reload();
-    const card = page.locator(".live-catalog-card").filter({has: page.getByRole("heading", {name, exact:true})});
+    const card = page
+      .locator(".live-catalog-card")
+      .filter({ has: page.getByRole("heading", { name, exact: true }) });
     await expect(card).toBeVisible();
     await card.locator("summary").click();
-    await card.getByRole("button", {name:"Remove interest", exact:true}).click();
+    await card
+      .getByRole("button", { name: "Remove interest", exact: true })
+      .click();
     await expect(card).toHaveCount(0);
     await page.reload();
     await expect(card).toHaveCount(0);
@@ -101,7 +124,7 @@ test.describe("server-backed workspace", () => {
     await page
       .getByRole("button", { name: "Resolve source", exact: true })
       .click();
-    await expect(page.locator(".live-resolution")).toContainText(/supergroup/i);
+    await expect(page.locator(".live-resolution")).toContainText("Supergroup");
     await page.getByRole("button", { name: "Add source", exact: true }).click();
     const card = page.locator(".live-source-card").filter({
       hasText: "@tech_super_fixture",
@@ -113,7 +136,9 @@ test.describe("server-backed workspace", () => {
     await page.reload();
     await expect(resume).toBeVisible();
     await resume.click();
-    await expect(card.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "Pause", exact: true }),
+    ).toBeVisible();
   });
   test("API failure never displays sample offers", async ({ page }) => {
     await page.route("**/api/v1/offers?**", (route) =>
@@ -133,13 +158,13 @@ test.describe("server-backed workspace", () => {
     await expect(page.locator(".live-offer")).toHaveCount(0);
     await expect(page.locator(".demo-return")).toHaveCount(0);
   });
-  test("mobile RTL/LTR layout has five usable tabs and no overflow", async ({
+  test("mobile RTL/LTR layout has six usable tabs and no overflow", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
     await expect(page.locator(".live-bottom-nav")).toBeVisible();
-    await expect(page.locator(".live-bottom-nav button")).toHaveCount(5);
+    await expect(page.locator(".live-bottom-nav button")).toHaveCount(6);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

@@ -2,6 +2,18 @@ import { ApiError } from "../api/client";
 
 export type LangPair = [fa: string, en: string];
 
+/** User-facing stop boundary: new work stops, but a send already in progress
+ * may still reach the seller and uncertain delivery is never resent automatically. */
+export const stopBoundaryCopy: LangPair = [
+  "توقف، ارسال‌های جدید را متوقف می‌کند. پیامی که ارسال آن آغاز شده ممکن است همچنان به فروشنده برسد؛ تحویل نامعین برای بررسی علامت‌گذاری می‌شود و هرگز به‌صورت خودکار دوباره ارسال نمی‌شود.",
+  "Stopping blocks new sends. A message already being sent may still reach the seller; uncertain delivery is flagged for review and is never resent automatically.",
+];
+
+export const stopBoundarySuffix: LangPair = [
+  "پیام‌هایی که ارسال آن‌ها آغاز شده ممکن است همچنان به فروشنده برسند و به‌صورت خودکار دوباره ارسال نمی‌شوند.",
+  "Messages already being sent may still reach the seller and are not resent automatically.",
+];
+
 export const categories: Record<string, LangPair> = {
   medical_consumables: ["اقلام مصرفی پزشکی", "Medical consumables"],
   health_monitoring: ["تجهیزات پایش سلامت", "Health monitoring"],
@@ -38,20 +50,93 @@ export const conversationStates: Record<string, LangPair> = {
   AWAITING_CONSENT: ["در انتظار رضایت فروشنده", "Awaiting consent"],
   ACTIVE: ["فعال", "Active"],
   WAITING_FOR_REPLY: ["در انتظار پاسخ فروشنده", "Waiting for reply"],
-  COMPLETED: ["تکمیل‌شده", "Completed"],
+  COMPLETED: ["گفت‌وگو پایان یافت", "Conversation ended"],
   DECLINED: ["ردشده", "Declined"],
   OPTED_OUT: ["انصراف فروشنده", "Opted out"],
   PAUSED: ["متوقف‌شده", "Paused"],
+  CLOSED: ["بسته‌شده", "Closed"],
+  CANCELLED: ["لغوشده توسط اپراتور", "Cancelled by operator"],
 };
 
 export const messageStatuses: Record<string, LangPair> = {
   sent: ["ارسال شد", "Sent"],
   delivered: ["تحویل شد", "Delivered"],
   pending: ["در انتظار ارسال", "Pending"],
+  queued: ["در صف ارسال — هنوز ارسال نشده", "Queued — not sent yet"],
+  sending: ["در حال ارسال — نتیجه هنوز قطعی نیست", "Sending — outcome not confirmed"],
+  uncertain: ["نامشخص — نیاز به بررسی", "Uncertain — needs review"],
+  exhausted: ["ارسال ناموفق — تلاش‌ها تمام شد", "Exhausted — retries ended"],
   cancelled: ["لغو شد", "Cancelled"],
-  failed: ["ارسال ناموفق", "Failed"],
+  failed: ["ارسال ناموفق — تلاش مجدد", "Failed — retry pending"],
+  received: ["دریافت شد", "Received"],
   seller: ["فروشنده", "Seller"],
   assistant: ["دستیار هوشمند", "Assistant"],
+};
+
+export const quoteStatuses: Record<string, LangPair> = {
+  pending: ["در انتظار بررسی", "Pending"],
+  countered: ["پیشنهاد متقابل داده شد", "Countered"],
+  declined: ["ردشده", "Declined"],
+  expired: ["منقضی‌شده", "Expired"],
+};
+
+export const outcomeLabels: Record<string, LangPair> = {
+  bought: ["خرید گزارش‌شده توسط مالک", "Owner reported bought"],
+  declined: ["صرف‌نظر گزارش‌شده", "Owner reported declined"],
+  abandoned: ["رها گزارش‌شده", "Owner reported abandoned"],
+};
+
+export const approvalStatuses: Record<string, LangPair> = {
+  pending: ["در انتظار تأیید", "Pending approval"],
+  approved: ["تأییدشده", "Approved"],
+  used: ["مصرف‌شده", "Consumed"],
+  revoked: ["باطل‌شده", "Revoked"],
+  expired: ["منقضی‌شده", "Expired"],
+};
+
+export const deliveryReasons: Record<string, LangPair> = {
+  emergency_halt: ["توقف فوری ارسال", "Emergency outreach halt"],
+  claim_invalidated: ["ابطال به‌دلیل تغییر پیام یا شرایط", "Invalidated after message or terms changed"],
+  paused: ["توقف گفت‌وگو", "Conversation paused"],
+  paused_after_claim: ["گفت‌وگو پس از شروع ارسال متوقف شد", "Paused after send started"],
+  cancelled_after_claim: ["گفت‌وگو پس از شروع ارسال لغو شد", "Cancelled after send started"],
+  emergency_halt_during_send: ["توقف فوری هنگام ارسال", "Emergency halt during send"],
+  operator_cancelled: ["لغو توسط اپراتور", "Cancelled by operator"],
+  operator_confirmed_unsent: ["اپراتور تأیید کرد ارسال نشده است", "Operator confirmed not sent"],
+  source_assignment_changed: ["تغییر دسترسی منبع", "Source assignment changed"],
+  source_disabled: ["غیرفعال‌شدن منبع", "Source disabled"],
+  source_removed: ["حذف منبع", "Source removed"],
+  source_disabled_during_send: ["منبع هنگام ارسال غیرفعال شد", "Source disabled during send"],
+  source_removed_during_send: ["منبع هنگام ارسال حذف شد", "Source removed during send"],
+  buyer_authorization_changed: ["تغییر مجوز خریدار", "Buyer authorization changed"],
+  permission_revoked_during_send: ["مجوز هنگام ارسال لغو شد", "Permission revoked during send"],
+  listing_changed_during_send: ["آگهی هنگام ارسال تغییر کرد", "Listing changed during send"],
+  listing_revision_changed: ["نسخهٔ آگهی تغییر کرد", "Listing revision changed"],
+  listing_expired: ["منقضی‌شدن آگهی", "Listing expired"],
+  listing_deleted: ["حذف آگهی", "Listing deleted"],
+  listing_item_withdrawn: ["پس‌گرفتن آگهی", "Listing withdrawn"],
+  listing_not_offered: ["آگهی ارائه نشده", "Listing not offered"],
+  source_message_missing_after_reconciliation: [
+    "پیام منبع پس از تطبیق حذف شده است",
+    "Source message missing after reconciliation",
+  ],
+  source_assignment_replaced: ["جایگزینی دسترسی منبع", "Source assignment replaced"],
+  quote_changed: ["پیشنهاد قیمت تغییر کرد", "Quote changed"],
+  quote_changed_during_send: ["پیشنهاد قیمت هنگام ارسال تغییر کرد", "Quote changed during send"],
+  seller_stop: ["توقف تماس از سوی فروشنده", "Seller stop requested"],
+  seller_stop_during_send: ["توقف تماس هنگام ارسال", "Seller stop during send"],
+  contact_permission_revoked: ["لغو مجوز تماس", "Contact permission revoked"],
+  buyer_requirement_removed: ["حذف درخواست خرید", "Buyer requirement removed"],
+  owner_requirement_abandoned: ["رهاکردن درخواست خرید", "Owner requirement abandoned"],
+  owner_requirement_changed: ["تغییر درخواست خرید", "Owner requirement changed"],
+  owner_requirement_product_changed: ["تغییر کالای درخواست خرید", "Buyer requirement product changed"],
+  conversation_closed: ["بسته‌شدن گفت‌وگو", "Conversation closed"],
+  outcome_recorded: ["ثبت نتیجه", "Outcome recorded"],
+  legacy_approval: ["تأیید قدیمی بدون اتصال دقیق", "Legacy approval without exact binding"],
+  approval_binding_migrated: ["مهاجرت اتصال تأیید", "Approval binding migrated"],
+  claim_lease_expired: ["انقضای مهلت ارسال", "Send lease expired"],
+  claim_recovered_inactive: ["بازیابی ارسال غیرفعال", "Recovered inactive send"],
+  fixture_supervised_parked: ["متوقف‌شده برای بازبینی", "Parked for supervised review"],
 };
 
 export const missingFields: Record<string, LangPair> = {
@@ -104,6 +189,8 @@ const errorMessages: Record<string, string> = {
   "telegram gateway unreachable": "ارتباط با تلگرام برقرار نشد. وضعیت اتصال حساب تلگرام را بررسی کنید.",
   "telegram gateway unavailable": "ارتباط با تلگرام در دسترس نیست. کمی بعد دوباره تلاش کنید.",
   "telegram not authorized": "حساب تلگرام وارد نشده است. برای اتصال حساب با مدیر سامانه هماهنگ کنید.",
+  "buyer requirement changed": "درخواست خرید تغییر کرده است.",
+  "inbox notification not found or unauthorized": "اعلان پیدا نشد یا به حساب شما تعلق ندارد.",
 };
 
 /** Localize known failures without guessing their cause or exposing internal errors. */

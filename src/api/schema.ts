@@ -221,7 +221,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List conversation outreach workflows */
+        /** List conversation outreach workflows authorized for the actor */
         get: operations["listConversations"];
         put?: never;
         post?: never;
@@ -257,7 +257,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve seller outreach conversation draft (human review gate) */
+        /** Approve one exact contact message and bind the conversation to current terms */
         post: operations["approveConversation"];
         delete?: never;
         options?: never;
@@ -316,6 +316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations/{id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve an uncertain transport outcome with operator evidence */
+        post: operations["resolveConversationDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/summary": {
         parameters: {
             query?: never;
@@ -327,6 +344,351 @@ export interface paths {
         get: operations["getDashboardSummary"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the authenticated owner's purchase requirements */
+        get: operations["listOwnerRequirements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or revise a Persian request preview */
+        post: operations["previewOwnerRequirement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one owner-scoped requirement and its current version */
+        get: operations["getOwnerRequirement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the exact owner request version and digest */
+        post: operations["confirmOwnerRequirement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}/shortlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build a deterministic evidence-backed offer shortlist */
+        post: operations["buildOwnerRequirementShortlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abandon an owner requirement */
+        post: operations["abandonOwnerRequirement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}/offers/{offer_id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or return the single availability-check draft for an eligible offer */
+        post: operations["requestOfferAvailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the authenticated owner's purchasing inbox */
+        get: operations["listOwnerInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inbox/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one owner inbox notification read */
+        post: operations["markOwnerInboxRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/controls/halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read workspace emergency outreach halt state */
+        get: operations["getOutreachHalt"];
+        put?: never;
+        /** Set or clear the workspace emergency outreach halt */
+        post: operations["setOutreachHalt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List seller evidence inside the authorized owner conversation */
+        get: operations["listConversationClaims"];
+        put?: never;
+        /** Record a seller evidence claim for review */
+        post: operations["createConversationClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/claims/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review seller evidence claim */
+        post: operations["reviewSellerClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List versioned quotes visible to the conversation owner */
+        get: operations["listConversationQuotes"];
+        put?: never;
+        /** Record a synthetic seller quote as an administrator */
+        post: operations["recordSellerQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/quotes/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a synthetic seller decline for the current negotiation as an administrator */
+        post: operations["declineSellerQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/counter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose a reviewed nonbinding counter against a current quote */
+        post: operations["proposeQuoteCounter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read owner-reported outcome */
+        get: operations["getConversationOutcome"];
+        put?: never;
+        /** Record one owner-reported outcome or abandonment */
+        post: operations["reportConversationOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List approvals owned by the authenticated buyer with current expiry/revocation state */
+        get: operations["listActionApprovals"];
+        put?: never;
+        /** Request an owner approval bound to one exact action digest and terms */
+        post: operations["createActionApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve the exact action digest as workspace owner */
+        post: operations["approveActionApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-approvals/{id}/consume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Consume an approved exact action once */
+        post: operations["consumeActionApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-approvals/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke an unused action approval */
+        post: operations["revokeActionApproval"];
         delete?: never;
         options?: never;
         head?: never;
@@ -928,6 +1290,11 @@ export interface components {
             type_mismatch?: boolean;
             /** Format: int64 */
             linked_discussion_peer_id?: number;
+            /**
+             * Format: int64
+             * @description Server-resolved access hash for the linked discussion; send only to the resolver owner.
+             */
+            linked_discussion_access_hash?: number;
             capabilities?: components["schemas"]["SourceCapabilities"];
             account_has_access?: boolean;
             can_ingest?: boolean;
@@ -1079,6 +1446,8 @@ export interface components {
             buy_enabled: boolean;
             sell_enabled: boolean;
             max_price_amount?: number;
+            /** @description Confirmed maximum price basis (unit, pack, box, carton, total); blank defaults to unit. */
+            price_basis?: string;
             min_quantity?: number;
             preferred_city?: string;
             required_attributes?: {
@@ -1088,6 +1457,8 @@ export interface components {
         };
         UpdateInterestRequest: {
             max_price_amount?: number | null;
+            /** @description Confirmed maximum price basis (unit, pack, box, carton, total); blank defaults to unit. */
+            price_basis?: string;
             min_quantity?: number | null;
             preferred_city?: string;
             required_attributes?: {
@@ -1122,26 +1493,370 @@ export interface components {
              */
             linked_discussion_peer_id?: number;
         };
+        QueueMessage: {
+            /** @description Outbound UUID or inbound peer:message identity */
+            id: string;
+            /** @enum {string} */
+            sender: "assistant" | "seller";
+            text: string;
+            /** @enum {string} */
+            status: "queued" | "sending" | "sent" | "delivered" | "uncertain" | "failed" | "exhausted" | "cancelled" | "received";
+            /** Format: date-time */
+            sent_at: string;
+            delivered: boolean;
+            /** Format: int64 */
+            telegram_message_id?: number | null;
+            last_error?: string | null;
+            attempts?: number;
+            /** Format: int64 */
+            claim_generation?: number;
+            uncertain_reason?: string;
+            cancel_reason?: string;
+            recovery_count?: number;
+            resume_count?: number;
+            approval_id?: string;
+            /** @enum {string} */
+            approval_status?: "pending" | "approved" | "used" | "revoked" | "expired" | "";
+            action_digest?: string;
+            content_digest?: string;
+            /** Format: date-time */
+            send_started_at?: string | null;
+            /** Format: date-time */
+            claimed_at?: string | null;
+            /** Format: date-time */
+            available_at?: string;
+            /** Format: date-time */
+            approval_expires_at?: string | null;
+            /** Format: date-time */
+            approval_revoked_at?: string | null;
+        };
+        OwnerRequirementVersion: {
+            /** Format: uuid */
+            requirement_id: string;
+            version: number;
+            raw_text: string;
+            /** Format: uuid */
+            product_id?: string;
+            product_candidates: {
+                /** Format: uuid */
+                product_id: string;
+                name: string;
+                confidence: number;
+                reason: string;
+            }[];
+            quantity?: number;
+            unit?: string;
+            location?: string;
+            /** Format: date-time */
+            deadline?: string;
+            /** Format: int64 */
+            max_price_amount?: number;
+            max_price_currency?: string;
+            price_basis?: string;
+            required_attributes?: {
+                [key: string]: unknown;
+            };
+            clarifications: {
+                field: string;
+                message: string;
+                blocking: boolean;
+            }[];
+            digest: string;
+            status: string;
+            /** Format: uuid */
+            activated_interest_id?: string;
+            /** Format: int64 */
+            activated_interest_version?: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            confirmed_at?: string;
+        };
+        OwnerRequirement: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "draft" | "confirmed" | "abandoned";
+            current_version: number;
+            confirmed_version?: number;
+            current?: components["schemas"]["OwnerRequirementVersion"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        OwnerInboxItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            subject: string;
+            body: string;
+            /** Format: uuid */
+            requirement_id: string | null;
+            /** Format: date-time */
+            read_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        RequirementShortlist: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            requirement_id: string;
+            requirement_version: number;
+            cohort_key?: string;
+            sample_size?: number;
+            abstained: boolean;
+            reason: string;
+            uncertainty: string;
+            items: {
+                /** Format: uuid */
+                offer_id: string;
+                /** Format: uuid */
+                product_id: string;
+                /** Format: int64 */
+                seller_id: number;
+                /** Format: int64 */
+                price_amount?: number;
+                currency?: string;
+                price_basis?: string;
+                pack_size?: number;
+                quantity: number;
+                /** Format: int64 */
+                unit_price_toman?: number;
+                rank: number;
+                tied?: boolean;
+                rationale: string;
+                unknowns?: string[];
+                clarification_required?: boolean;
+                evidence: {
+                    /** Format: uuid */
+                    offer_id: string;
+                    source_message_id: string;
+                    source_item_key?: string;
+                    /** Format: date-time */
+                    revision_at: string;
+                    content_hash: string;
+                    /** Format: int64 */
+                    seller_id: number;
+                    seller_city?: string;
+                };
+            }[];
+            alternatives: {
+                key: string;
+                sample_size: number;
+                priced_size: number;
+                /** Format: int64 */
+                median_toman?: number;
+                reason: string;
+            }[];
+            /** Format: date-time */
+            created_at?: string;
+        };
+        SellerClaim: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversation_id: string;
+            /** Format: uuid */
+            offer_id: string;
+            /** Format: int64 */
+            seller_id: number;
+            /** Format: int64 */
+            telegram_account_id?: number;
+            source_message_id: string;
+            field: string;
+            value_text: string;
+            /** Format: int64 */
+            value_amount?: number;
+            currency?: string;
+            provenance: string;
+            evidence_message_id?: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "superseded";
+            conflict: boolean;
+            /** Format: date-time */
+            expires_at?: string;
+            /** Format: uuid */
+            reviewed_by?: string;
+            /** Format: date-time */
+            reviewed_at?: string;
+            review_note?: string;
+            /** Format: date-time */
+            listing_revision?: string;
+            /** Format: int64 */
+            version: number;
+            stale: boolean;
+            expired: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SellerQuote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversation_id: string;
+            /** Format: int64 */
+            seller_id: number;
+            /** Format: uuid */
+            product_id?: string;
+            /** Format: date-time */
+            listing_revision?: string;
+            version: number;
+            round: number;
+            max_rounds: number;
+            /** @enum {string} */
+            direction: "seller" | "buyer";
+            /** Format: int64 */
+            price_amount: number;
+            price_currency: string;
+            price_basis: string;
+            unit?: string;
+            pack_size?: number;
+            quantity?: number;
+            /** Format: date-time */
+            expires_at?: string;
+            /** @enum {string} */
+            status: "pending" | "countered" | "accepted" | "declined" | "superseded";
+            nonbinding: boolean;
+            exhausted?: boolean;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ConversationOutcome: {
+            /** Format: uuid */
+            conversation_id: string;
+            /** Format: uuid */
+            offer_id?: string;
+            /** Format: uuid */
+            product_id?: string;
+            /** Format: int64 */
+            seller_id: number;
+            /** @enum {string} */
+            outcome: "bought" | "declined" | "abandoned";
+            notes?: string;
+            /** Format: uuid */
+            reported_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ActionApproval: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id?: string;
+            action_type: string;
+            purpose?: string;
+            /** Format: uuid */
+            conversation_id?: string;
+            /** Format: int64 */
+            telegram_account_id?: number;
+            /** Format: int64 */
+            peer_id?: number;
+            /** Format: uuid */
+            requirement_id?: string;
+            requirement_version?: number;
+            /** Format: uuid */
+            offer_id?: string;
+            /** Format: date-time */
+            listing_revision?: string;
+            /** Format: uuid */
+            quote_id?: string;
+            quote_version?: number;
+            /** Format: uuid */
+            action_identity?: string;
+            binding_version: number;
+            consumed_entity_type?: string;
+            /** Format: uuid */
+            consumed_entity_id?: string;
+            action_digest: string;
+            terms: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "pending" | "approved" | "used" | "revoked" | "expired";
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            approved_by?: string;
+            /** Format: date-time */
+            approved_at?: string;
+            /** Format: date-time */
+            used_at?: string;
+            /** Format: date-time */
+            revoked_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         Conversation: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             owner_id?: string;
+            draft_key?: string;
             /** Format: uuid */
             offer_id?: string;
             /** Format: uuid */
             product_id?: string;
+            /** Format: uuid */
+            interest_id?: string;
             seller_id: number;
-            state: string;
+            /** @enum {string} */
+            state: "NEW" | "AWAITING_CONSENT" | "AWAITING_APPROVAL" | "ACTIVE" | "WAITING_FOR_REPLY" | "COMPLETED" | "DECLINED" | "OPTED_OUT" | "PAUSED" | "CLOSED" | "CANCELLED";
+            /** @enum {string} */
+            outcome?: "bought" | "declined" | "abandoned";
             consent_granted: boolean;
+            /** Format: uuid */
+            approved_by_user_id?: string;
+            /** Format: date-time */
+            approved_at?: string;
+            /** Format: date-time */
+            approval_offer_revision_at?: string;
+            approval_source_message_id?: string;
+            approval_source_item_key?: string;
+            /** Format: int64 */
+            approval_interest_version?: number;
+            /** Format: date-time */
+            approval_expires_at?: string;
+            approval_purpose?: string;
+            approval_policy_version?: string;
+            /** Format: int64 */
+            approval_telegram_account_id?: number;
+            /** Format: int64 */
+            approval_peer_id?: number;
+            /** Format: uuid */
+            approval_requirement_id?: string;
+            approval_requirement_version?: number;
+            /** Format: uuid */
+            approval_action_id?: string;
+            approval_action_digest?: string;
+            /** Format: int64 */
+            approval_price_amount?: number;
+            approval_price_currency?: string;
+            approval_price_basis?: string;
+            approval_pack_size?: number;
+            approval_quantity?: number;
+            approval_legacy?: boolean;
+            purpose?: string;
+            questions_asked_count?: number;
+            max_questions?: number;
             missing_fields: string[];
             collected_data?: {
                 [key: string]: unknown;
             };
-            questions_asked_count?: number;
+            notes?: string;
+            /** Format: date-time */
+            invalidated_at?: string;
+            invalidated_reason?: string;
+            /** Format: date-time */
+            created_at?: string;
             /** Format: date-time */
             updated_at: string;
             version: number;
+            offer?: components["schemas"]["Offer"];
+            product?: components["schemas"]["Product"];
         };
         Session: {
             /** Format: uuid */
@@ -1308,6 +2023,8 @@ export interface operations {
                     /** Format: uuid */
                     product_id: string;
                     max_price_amount?: number;
+                    /** @description Confirmed maximum price basis (unit, pack, box, carton, total); blank defaults to unit. */
+                    price_basis?: string;
                     min_quantity?: number;
                     preferred_city?: string;
                     required_attributes?: {
@@ -1728,7 +2445,7 @@ export interface operations {
     listConversations: {
         parameters: {
             query?: {
-                state?: "NEW" | "AWAITING_APPROVAL" | "AWAITING_CONSENT" | "ACTIVE" | "WAITING_FOR_REPLY" | "COMPLETED" | "DECLINED" | "OPTED_OUT" | "PAUSED";
+                state?: "NEW" | "AWAITING_APPROVAL" | "AWAITING_CONSENT" | "ACTIVE" | "WAITING_FOR_REPLY" | "COMPLETED" | "DECLINED" | "OPTED_OUT" | "PAUSED" | "CLOSED" | "CANCELLED";
                 limit?: number;
                 offset?: number;
             };
@@ -1738,8 +2455,26 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of conversations */
+            /** @description Owner-scoped conversation list (workspace administrators see all) */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["Conversation"][];
+                        meta?: {
+                            /** Format: int64 */
+                            total?: number;
+                            limit?: number;
+                            offset?: number;
+                        };
+                    };
+                };
+            };
+            /** @description Authentication required */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1758,8 +2493,30 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Conversation state and chat history */
+            /** @description Authorized conversation state and delivery history */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            conversation: components["schemas"]["Conversation"];
+                            messages: components["schemas"]["QueueMessage"][];
+                        };
+                    };
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conversation not found or inaccessible to the current actor */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1776,10 +2533,63 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Exact contact message displayed to the approving owner or administrator. Empty defaults to the server greeting for the conversation purpose. */
+                    message?: string;
+                    /** @description Compatibility alias for message. */
+                    text?: string;
+                    /** @description Compatibility alias for message. */
+                    greeting?: string;
+                };
+            };
+        };
         responses: {
-            /** @description Conversation approved and activated */
+            /** @description Exact approval recorded and contact message queued */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            message?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Terms changed, approval is not ready, outreach is disabled, or exact message is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Actor does not own this conversation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conversation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conversation is not awaiting approval or approval is halted */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1847,6 +2657,51 @@ export interface operations {
             };
         };
     };
+    resolveConversationDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    outbound_id: string;
+                    /** @enum {string} */
+                    disposition: "sent" | "not_sent";
+                    evidence: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Delivery disposition recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        outbound_id?: string;
+                        /** @enum {string} */
+                        status?: "sent" | "cancelled";
+                        idempotent?: boolean;
+                    };
+                };
+            };
+            /** @description Operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getDashboardSummary: {
         parameters: {
             query?: never;
@@ -1858,6 +2713,952 @@ export interface operations {
         responses: {
             /** @description Overall metrics summary */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listOwnerRequirements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner-scoped requirements and current versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OwnerRequirement"][];
+                    };
+                };
+            };
+        };
+    };
+    previewOwnerRequirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    /** Format: uuid */
+                    requirement_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Versioned preview with candidates and clarifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            requirement: components["schemas"]["OwnerRequirement"];
+                            preview: components["schemas"]["OwnerRequirementVersion"];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getOwnerRequirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requirement with immutable current version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OwnerRequirement"];
+                    };
+                };
+            };
+            /** @description Requirement not found for this owner */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmOwnerRequirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    digest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Confirmed requirement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OwnerRequirement"];
+                    };
+                };
+            };
+            /** @description Stale version or incomplete requirement */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    buildOwnerRequirementShortlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ranked items, comparable cohorts, or abstention reason */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["RequirementShortlist"];
+                    };
+                };
+            };
+        };
+    };
+    abandonOwnerRequirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requirement abandoned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            /** @enum {string} */
+                            status: "abandoned";
+                        };
+                    };
+                };
+            };
+        };
+    };
+    requestOfferAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Availability-check conversation and exact greeting draft; no message is sent until approved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            conversation: components["schemas"]["Conversation"];
+                            question: string;
+                        };
+                    };
+                };
+            };
+            /** @description Offer or requirement is not eligible for an availability question */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Requirement or offer not found for this owner */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Requirement is not confirmed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listOwnerInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner-scoped request and conversation follow-ups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OwnerInboxItem"][];
+                    };
+                };
+            };
+        };
+    };
+    markOwnerInboxRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated owner-scoped notification state; repeat reads preserve the first timestamp */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OwnerInboxItem"];
+                    };
+                };
+            };
+            /** @description Invalid notification ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CSRF failure or active buyer role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notification not found or not owned by the authenticated buyer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOutreachHalt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current halt state visible to every authenticated workspace actor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            enabled: boolean;
+                            reason: string;
+                        };
+                    };
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setOutreachHalt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Halt state updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            enabled: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listConversationClaims: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversation-scoped claims with provenance and freshness */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["SellerClaim"][];
+                    };
+                };
+            };
+        };
+    };
+    createConversationClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    offer_id: string;
+                    /** Format: int64 */
+                    seller_id: number;
+                    field: string;
+                    value_text?: string;
+                    /** Format: int64 */
+                    value_amount?: number;
+                    currency?: string;
+                    provenance: string;
+                    evidence_message_id?: string;
+                    source_message_id: string;
+                    /** Format: date-time */
+                    expires_at?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Claim recorded as pending review */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["SellerClaim"];
+                    };
+                };
+            };
+        };
+    };
+    reviewSellerClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                    note?: string;
+                    /** Format: int64 */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Claim review recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["SellerClaim"];
+                    };
+                };
+            };
+            /** @description Stale claim version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listConversationQuotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quote versions and status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["SellerQuote"][];
+                    };
+                };
+            };
+        };
+    };
+    recordSellerQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    owner_id: string;
+                    /** Format: int64 */
+                    seller_id: number;
+                    /** Format: int64 */
+                    price_amount: number;
+                    price_currency: string;
+                    price_basis: string;
+                    pack_size?: number;
+                    quantity?: number;
+                    /** Format: date-time */
+                    expires_at?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Seller quote recorded; changed quotes revoke stale approvals and cancel unstarted outbound prompts */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["SellerQuote"];
+                    };
+                };
+            };
+            /** @description Incomparable terms */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    declineSellerQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    owner_id: string;
+                    /** Format: int64 */
+                    seller_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Current quote declined; approvals revoked and unstarted prompts cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["SellerQuote"];
+                    };
+                };
+            };
+            /** @description No quote is available or conversation is already closed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    proposeQuoteCounter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    approval_id: string;
+                    /** Format: uuid */
+                    quote_id: string;
+                    /** Format: int64 */
+                    price_amount: number;
+                    price_currency: string;
+                    price_basis: string;
+                    pack_size?: number;
+                    quantity?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Nonbinding counter draft or supervised send result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["SellerQuote"];
+                    };
+                };
+            };
+            /** @description Stale quote */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getConversationOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outcome or no outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["ConversationOutcome"] | null;
+                    };
+                };
+            };
+        };
+    };
+    reportConversationOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    approval_id: string;
+                    /** @enum {string} */
+                    outcome: "bought" | "declined" | "abandoned";
+                    notes?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Owner-reported outcome recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["ConversationOutcome"];
+                    };
+                };
+            };
+            /** @description Missing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listActionApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner-scoped approvals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["ActionApproval"][];
+                    };
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createActionApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action_type: "counter" | "availability" | "disclosure" | "outcome" | "purchase_commitment" | "commitment";
+                    purpose?: string;
+                    /** Format: uuid */
+                    conversation_id: string;
+                    /** Format: uuid */
+                    quote_id?: string;
+                    /** Format: int64 */
+                    price_amount?: number;
+                    price_currency?: string;
+                    price_basis?: string;
+                    pack_size?: number;
+                    quantity?: number;
+                    content?: string;
+                    message?: string;
+                    text?: string;
+                    outcome?: string;
+                    notes?: string;
+                    action_digest?: string;
+                    terms?: {
+                        [key: string]: unknown;
+                    };
+                    /** Format: date-time */
+                    expires_at: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Approval request created with server-derived exact binding */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["ActionApproval"];
+                    };
+                };
+            };
+            /** @description Unsupported action type or incomplete exact terms */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale quote, ineligible terms, or contact approval must use conversation approval */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approveActionApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    digest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Exact action approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["ActionApproval"];
+                    };
+                };
+            };
+            /** @description Expired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    consumeActionApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    digest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Approval consumed once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["ActionApproval"];
+                    };
+                };
+            };
+            /** @description Used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revokeActionApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approval revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            /** @enum {string} */
+                            status?: "revoked";
+                        };
+                    };
+                };
+            };
+            /** @description Approval already used or unavailable */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

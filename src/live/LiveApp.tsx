@@ -1,7 +1,7 @@
 import { OfferDetails } from "./OfferDetails";
 import { Dialog } from "./Dialog";
 import { SourceCrawlPanel } from "./SourceCrawlPanel";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -36,10 +36,16 @@ import {
 import {
   ApiClient,
   ApiError,
+  StaleIdentityError,
   type Offer,
   type ScoredOffer,
   type Source,
   type SourceAssignments,
+  type OwnerRequirement,
+  type OwnerRequirementVersion,
+  type OwnerInboxItem,
+  type RequirementShortlist,
+  type ActionApproval,
 } from "../api/client";
 import { useResource } from "./useResource";
 import { useTheme } from "../theme/ThemeContext";
@@ -54,19 +60,25 @@ import {
   accessTypes,
   conversationStates,
   messageStatuses,
+  approvalStatuses,
+  quoteStatuses,
+  outcomeLabels,
+  deliveryReasons,
   missingFields,
   priceBases,
   conditions,
   translateError,
+  stopBoundaryCopy,
+  stopBoundarySuffix,
   inboxSections,
   type InboxSection,
-  normalizePersian,
 } from "./translations";
 
-type Tab = "offers" | "interests" | "sources" | "conversations" | "settings";
+type Tab = "offers" | "interests" | "buying" | "sources" | "conversations" | "settings";
 const tabs: { id: Tab; fa: string; en: string; icon: typeof Activity }[] = [
   { id: "offers", fa: "پیشنهادها", en: "Offers", icon: Activity },
   { id: "interests", fa: "نشان‌ها", en: "Bookmarks", icon: Bookmark },
+  { id: "buying", fa: "درخواست خرید", en: "Buying", icon: Layers },
   { id: "sources", fa: "منابع", en: "Sources", icon: Radio },
   {
     id: "conversations",
@@ -106,6 +118,16 @@ function useRoute() {
       location.hash = p.toString();
     },
   ] as const;
+}
+
+function defaultContactGreeting(purpose?: string) {
+  if (purpose === "price_clarification") {
+    return "سلام! برای بررسی قیمت این آگهی اجازه می‌دهید یک سؤال کوتاه درباره قیمت نهایی بپرسم؟";
+  }
+  if (purpose === "availability_check") {
+    return "سلام! برای بررسی موجود بودن این کالا اجازه می‌دهید یک سؤال کوتاه درباره موجودی و مقدار فعلی بپرسم؟";
+  }
+  return "سلام! من دستیار خودکار پرسو هستم. برای تکمیل مشخصات آگهی شما مایل هستید چند سؤال کوتاه بپرسم؟";
 }
 
 export function LiveApp() {
@@ -176,9 +198,33 @@ export function LiveApp() {
   const [knownProducts, setKnownProducts] = useState<Record<string, string>>(
     {},
   );
+  const [requirementText, setRequirementText] = useState("");
+  const [requirementPreview, setRequirementPreview] = useState<{ requirement: OwnerRequirement; preview: OwnerRequirementVersion } | null>(null);
+  const [shortlist, setShortlist] = useState<RequirementShortlist | null>(null);
+  const [editingRequirementID, setEditingRequirementID] = useState("");
+  const [inboxLoadingID, setInboxLoadingID] = useState("");
+  const [inboxReadingID, setInboxReadingID] = useState("");
+  const [inboxFeedback, setInboxFeedback] = useState<{
+    id: string;
+    status: "unavailable" | "error";
+    error?: Error;
+  } | null>(null);
+  const focusRequirementPreview = useRef(false);
+  const inboxOpenGuard = useRef("");
+  const inboxReadGuard = useRef("");
+  const confirmDeleteOpener = useRef<HTMLElement | null>(null);
+  const [counterAmount, setCounterAmount] = useState("");
+  const [counterCurrency, setCounterCurrency] = useState("IRR_TOMAN");
+  const [counterBasis, setCounterBasis] = useState("unit");
+  const [counterPackSize, setCounterPackSize] = useState("");
+  const [counterApproval, setCounterApproval] = useState<ActionApproval | null>(null);
+  const [counterNotice, setCounterNotice] = useState("");
+  const [outcomeNotes, setOutcomeNotes] = useState("");
+  const [approvalMessage, setApprovalMessage] = useState("");
+  const [deliveryEvidence, setDeliveryEvidence] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!confirmDelete) return;
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = confirmDeleteOpener.current;
     function handle(event: KeyboardEvent) {
       if (event.key === "Escape") setConfirmDelete(null);
       if (event.key !== "Tab") return;
@@ -202,6 +248,7 @@ export function LiveApp() {
     document.addEventListener("keydown", handle);
     return () => {
       document.removeEventListener("keydown", handle);
+      confirmDeleteOpener.current = null;
       previous?.focus();
     };
   }, [confirmDelete]);
@@ -209,6 +256,7 @@ export function LiveApp() {
   const session = useResource(() => api.session(), [api, authVersion]);
   const ready = !!session.value && !session.error;
   const marketplace = ready && !!session.value?.data.marketplace_access;
+  const isBuyer = ready && session.value?.data.user?.role === "buyer";
   const canAssignSources = ["admin", "super_admin"].includes(
     session.value?.data.user?.role || "",
   );
@@ -225,6 +273,48 @@ export function LiveApp() {
     session.value?.data.user?.preferences.language,
     session.value?.data.user?.preferences.default_sort,
   ]);
+  const identityKey = session.value?.data.user?.id ?? "";
+  const identityRef = useRef("");
+  identityRef.current = identityKey;
+  // Buyer-local drafts and reviewed terms belong to one authenticated identity.
+  // Logging out or switching accounts must never leave them on screen or reuse
+  // them as the next owner's confirmation input.
+  useEffect(() => {
+    setRequirementText("");
+    setRequirementPreview(null);
+    setShortlist(null);
+    setEditingRequirementID("");
+    setCounterAmount("");
+    setCounterCurrency("IRR_TOMAN");
+    setCounterBasis("unit");
+    setCounterPackSize("");
+    setCounterApproval(null);
+    setCounterNotice("");
+    setOutcomeNotes("");
+    setApprovalMessage("");
+    setDeliveryEvidence({});
+    setBusy(false);
+    setConfirmDelete(null);
+    setResolution(null);
+    setAssignmentSource(null);
+    setAssignmentData({});
+    setAssignmentDrafts({});
+    setAssignmentLoading(null);
+    setInterestDrafts({});
+    setCatalogDraft({
+      name: "",
+      category: "",
+      unit: "",
+      pack_size: "",
+      prescription_required: false,
+      expiry_required: false,
+    });
+    setAddress("");
+    setPassword("");
+    setAuthError("");
+    setNotice("");
+    setNoticeFailed(false);
+  }, [identityKey]);
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
@@ -274,7 +364,7 @@ export function LiveApp() {
           ...(catalogCategory ? { category: catalogCategory } : {}),
         }),
       ),
-    [api, version, catalogOffset, debouncedCatalogSearch, catalogCategory],
+    [api, version, catalogOffset, debouncedCatalogSearch, catalogCategory, authVersion],
     ready,
   );
   useEffect(() => {
@@ -288,16 +378,16 @@ export function LiveApp() {
       });
     }
   }, [products.value?.data]);
-  const interests = useResource(() => api.interests(), [api, version], ready);
-  const sources = useResource(() => api.sources(), [api, version], marketplace);
+  const interests = useResource(() => api.interests(), [api, version, authVersion], ready);
+  const sources = useResource(() => api.sources(), [api, version, authVersion], marketplace);
   const gateway = useResource(
     () => api.gateway(),
-    [api, version],
+    [api, version, authVersion],
     marketplace && canAssignSources,
   );
   const accounts = useResource(
     () => api.users(),
-    [api, version],
+    [api, version, authVersion],
     ready && canAssignSources && current.tab === "sources",
   );
   const conversations = useResource(
@@ -308,13 +398,29 @@ export function LiveApp() {
           offset: String(convOffset),
         }),
       ),
-    [api, version, convOffset],
+    [api, version, convOffset, authVersion],
     marketplace && current.tab === "conversations",
+  );
+  const requirements = useResource(() => api.requirements(), [api, version, authVersion], ready && current.tab === "buying");
+  const ownerInbox = useResource(() => api.ownerInbox(), [api, version, authVersion], ready && current.tab === "buying");
+  useEffect(() => {
+    if (!focusRequirementPreview.current || !requirementPreview) return;
+    focusRequirementPreview.current = false;
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>('[data-testid="requirement-preview-card"]');
+      card?.scrollIntoView({ block: "center" });
+      card?.focus();
+    });
+  }, [requirementPreview]);
+  const haltStatus = useResource(() => api.haltStatus(), [api, version, authVersion], ready);
+  const approvals = useResource(
+    () => api.approvals(),
+    [api, version, authVersion],
+    ready && ["conversations", "buying"].includes(current.tab),
   );
   const offers = useResource(
     () => {
-      const q =
-        normalizePersian(debouncedSearch.trim()) || debouncedSearch.trim();
+      const q = debouncedSearch.trim();
       return api.offers(
         new URLSearchParams({
           sort_by: sort,
@@ -335,17 +441,21 @@ export function LiveApp() {
       version,
       debouncedSearch,
       categoryFilter,
+      authVersion,
     ],
     marketplace && current.tab === "offers",
   );
   const details = useResource(
     () => api.conversation(current.conversation),
-    [api, current.conversation, version],
+    [api, current.conversation, version, authVersion],
     marketplace && !!current.conversation,
   );
+  const conversationClaims = useResource(() => api.claims(current.conversation), [api, current.conversation, version, authVersion], marketplace && !!current.conversation);
+  const conversationQuotes = useResource(() => api.quotes(current.conversation), [api, current.conversation, version, authVersion], marketplace && !!current.conversation);
+  const conversationOutcome = useResource(() => api.outcome(current.conversation), [api, current.conversation, version, authVersion], marketplace && !!current.conversation);
   const stats = useResource(
     () => api.statistics(current.product),
-    [api, current.product, version],
+    [api, current.product, version, authVersion],
     marketplace && !!current.product,
   );
   useEffect(() => {
@@ -391,34 +501,98 @@ export function LiveApp() {
     e.preventDefault();
     setConnecting(true);
     setAuthError("");
+    api.resetIdentity();
     try {
       await api.login(username.trim(), password);
       setPassword("");
       setAuthVersion((v) => v + 1);
     } catch (e) {
-      setAuthError(translateError(e, fa));
+      if (!(e instanceof StaleIdentityError)) setAuthError(translateError(e, fa));
     } finally {
       setConnecting(false);
     }
   }
-  async function mutate(action: () => Promise<unknown>, success: string) {
+  async function mutate(
+    action: () => Promise<unknown>,
+    success: string | (() => string),
+  ) {
+    const startIdentity = identityRef.current;
     setBusy(true);
     setNotice("");
     setNoticeFailed(false);
     try {
       await action();
-      setNotice(success);
+      if (identityRef.current !== startIdentity) return;
+      setNotice(typeof success === "function" ? success() : success);
       setVersion((v) => v + 1);
     } catch (e) {
+      if (e instanceof StaleIdentityError || identityRef.current !== startIdentity) return;
       setNoticeFailed(true);
       setNotice(translateError(e, fa));
     } finally {
-      setBusy(false);
+      if (identityRef.current === startIdentity) setBusy(false);
+    }
+  }
+  async function openInboxItem(item: OwnerInboxItem) {
+    if (busy || inboxLoadingID || inboxOpenGuard.current) return;
+    inboxOpenGuard.current = item.id;
+    const startIdentity = identityRef.current;
+    setInboxLoadingID(item.id);
+    setInboxFeedback(null);
+    if (!item.requirement_id) {
+      setInboxFeedback({ id: item.id, status: "unavailable" });
+      setInboxLoadingID("");
+      inboxOpenGuard.current = "";
+      return;
+    }
+    try {
+      const result = await api.requirement(item.requirement_id);
+      if (identityRef.current !== startIdentity) return;
+      if (!result.data.current) {
+        setInboxFeedback({ id: item.id, status: "unavailable" });
+        return;
+      }
+      focusRequirementPreview.current = true;
+      setEditingRequirementID("");
+      setShortlist(null);
+      setRequirementPreview({ requirement: result.data, preview: result.data.current });
+      navigate("buying");
+    } catch (e) {
+      if (e instanceof StaleIdentityError || identityRef.current !== startIdentity) return;
+      if (e instanceof ApiError && [403, 404].includes(e.status)) {
+        setInboxFeedback({ id: item.id, status: "unavailable" });
+      } else {
+        setInboxFeedback({
+          id: item.id,
+          status: "error",
+          error: e instanceof Error ? e : new Error(String(e)),
+        });
+      }
+    } finally {
+      inboxOpenGuard.current = "";
+      if (identityRef.current === startIdentity) setInboxLoadingID("");
+    }
+  }
+  async function markInboxRead(item: OwnerInboxItem) {
+    if (busy || inboxReadingID || inboxReadGuard.current) return;
+    inboxReadGuard.current = item.id;
+    setInboxReadingID(item.id);
+    try {
+      await mutate(
+        () => api.markInboxRead(item.id),
+        t("اعلان خوانده شد.", "Notification marked read."),
+      );
+    } finally {
+      inboxReadGuard.current = "";
+      setInboxReadingID("");
     }
   }
   function signedOut() {
+    api.resetIdentity();
     setPassword("");
     setNotice("");
+    setNoticeFailed(false);
+    setBusy(false);
     setAuthVersion((v) => v + 1);
     navigate("settings");
   }
@@ -427,6 +601,7 @@ export function LiveApp() {
       await api.logout();
       signedOut();
     } catch (e) {
+      if (e instanceof StaleIdentityError) return;
       setNoticeFailed(true);
       setNotice(translateError(e, fa));
     }
@@ -643,6 +818,27 @@ export function LiveApp() {
     );
   }
   const title = tabs.find((tab) => tab.id === current.tab)!;
+  const haltEnabled = !!haltStatus.value?.data?.enabled;
+  const haltReason = haltStatus.value?.data?.reason || "";
+  const detailConversation = details.value?.data.conversation;
+  const conversationInvalidated = !!detailConversation?.invalidated_at;
+  const conversationTerminal = !!detailConversation && ["COMPLETED", "DECLINED", "OPTED_OUT", "CLOSED", "CANCELLED"].includes(detailConversation.state);
+  const detailMessages = details.value?.data.messages || [];
+  const currentUserID = session.value?.data.user?.id || "";
+  const canApproveConversation =
+    !!detailConversation &&
+    (detailConversation.owner_id === currentUserID || canAssignSources);
+  const hasUncertainDelivery = detailMessages.some(
+    (message) => message.status === "uncertain",
+  );
+  const relatedApprovals = (approvals.value?.data || []).filter(
+    (approval) => approval.conversation_id === current.conversation,
+  );
+  useEffect(() => {
+    if (!detailConversation?.id) return;
+    setApprovalMessage(defaultContactGreeting(detailConversation.purpose));
+    setDeliveryEvidence({});
+  }, [detailConversation?.id, detailConversation?.purpose, identityKey]);
   if (session.loading && !session.value && !authError)
     return (
       <div className="live-app live-loading" role="status">
@@ -829,14 +1025,13 @@ export function LiveApp() {
           <button
             key={tab.id}
             data-testid={`workspace-tab-${tab.id}`}
-            aria-label={fa ? tab.fa : tab.en}
             className={tab.id === current.tab ? "active" : ""}
             onClick={() => navigate(tab.id)}
           >
             <tab.icon size={20} />
             <span>{fa ? tab.fa : tab.en}</span>
             {tab.id === "interests" && (
-              <small>{number(interestList.length)}</small>
+              <small aria-hidden="true">{number(interestList.length)}</small>
             )}
           </button>
         ))}
@@ -887,6 +1082,35 @@ export function LiveApp() {
                   "احراز هویت آزمایشی سرور فعال است.",
                   "Server demo authentication is enabled.",
                 )}
+              </div>
+            )}
+            {haltEnabled && (
+              <div
+                className="live-banner live-halt-banner"
+                role="status"
+                data-testid="outreach-halt-banner"
+              >
+                <strong>
+                  {t(
+                    "توقف فوری ارسال فعال است",
+                    "Emergency outreach halt is active",
+                  )}
+                </strong>
+                <span>
+                  {haltReason ? ` · ${haltReason}` : ""}{" "}
+                  {canAssignSources
+                    ? t(
+                        "هیچ پیام جدیدی ارسال نمی‌شود. توقف را از بخش درخواست خرید مدیریت کنید.",
+                        "No new messages can be dispatched. Manage the halt from Buying.",
+                      )
+                    : t(
+                        "ارسال پیام تا رفع توقف توسط مدیر ممکن نیست.",
+                        "Messaging stays blocked until an administrator lifts the halt.",
+                      )}{" "}
+                  <span data-testid="outreach-halt-boundary">
+                    {t(stopBoundarySuffix[0], stopBoundarySuffix[1])}
+                  </span>
+                </span>
               </div>
             )}
             {current.tab === "offers" && marketplace && (
@@ -2065,7 +2289,9 @@ export function LiveApp() {
                                 <div className="live-assignment-list">
                                   {(accounts.value?.data || [])
                                     .filter(
-                                      (account) => account.role === "buyer",
+                                      (account) =>
+                                        account.role === "buyer" &&
+                                        account.active,
                                     )
                                     .map((account) => (
                                       <label key={account.id}>
@@ -2106,19 +2332,24 @@ export function LiveApp() {
                           <button
                             disabled={busy}
                             className="live-secondary"
-                            onClick={() =>
-                              void mutate(
-                                () =>
-                                  api.sourceStatus(
-                                    source.id,
-                                    source.ingestion_status !== "active",
-                                  ),
-                                t(
-                                  "وضعیت منبع ذخیره شد.",
-                                  "Source status saved.",
-                                ),
-                              )
-                            }
+                            onClick={() => {
+                              const nextActive =
+                                source.ingestion_status !== "active";
+                              return void mutate(
+                                () => api.sourceStatus(source.id, nextActive),
+                                nextActive
+                                  ? t(
+                                      "منبع فعال شد. ارسال‌های جدید از این منبع دوباره مجازند؛ تحویل‌های نامعین قبلی به‌صورت خودکار دوباره ارسال نمی‌شوند.",
+                                      "Source resumed. New sends from this source are allowed again; earlier uncertain deliveries are not resent automatically.",
+                                    )
+                                  : t(
+                                      "منبع متوقف شد. ارسال‌های جدید از این منبع متوقف شدند. " +
+                                        stopBoundarySuffix[0],
+                                      "Source paused. New sends from this source are stopped. " +
+                                        stopBoundarySuffix[1],
+                                    ),
+                              );
+                            }}
                           >
                             {source.ingestion_status === "active" ? (
                               <Pause size={17} />
@@ -2132,7 +2363,10 @@ export function LiveApp() {
                           <button
                             className="live-icon live-danger"
                             aria-label={t("حذف منبع", "Delete source")}
-                            onClick={() => setConfirmDelete(source)}
+                            onClick={(event) => {
+                              confirmDeleteOpener.current = event.currentTarget;
+                              setConfirmDelete(source);
+                            }}
                           >
                             <Trash2 size={18} />
                           </button>
@@ -2162,6 +2396,142 @@ export function LiveApp() {
                         ),
                   )}
               </>
+            )}
+            {current.tab === "buying" && marketplace && (
+              <section className="live-panel">
+                {isBuyer ? (
+                  <>
+                <p className="live-page-hint">{t("درخواست فقط پس از تأیید نسخهٔ مشخص‌شده فعال می‌شود. خرید و تعهد مالی از این صفحه انجام نمی‌شود.", "A request activates only after you confirm its exact version. This page does not place orders or make financial commitments.")}</p>
+                <h2>{t("درخواست خرید", "Purchase request")}</h2>
+                <div className="live-field">
+                  <label htmlFor="requirement-text">{t("نیاز خود را به فارسی بنویسید", "Describe what you need")}</label>
+                  <textarea id="requirement-text" value={requirementText} rows={3} onChange={(e) => setRequirementText(e.target.value)} placeholder={t("مثلاً ۲۰ بسته دستکش سایز متوسط تا هفتهٔ آینده در تهران", "For example: 20 packs of medium gloves in Tehran by next week")} />
+                </div>
+                <div className="live-thread-actions">
+                  <button className="live-primary" disabled={busy || !requirementText.trim()} onClick={() => void mutate(async () => {
+                    const result = await api.previewRequirement(requirementText.trim(), editingRequirementID || undefined);
+                    setRequirementPreview(result.data);
+                    setShortlist(null);
+                  }, t("پیش‌نویس نسخهٔ جدید آماده شد.", "A new request version is ready to review."))}>{t("پیش‌نمایش درخواست", "Preview request")}</button>
+                  {editingRequirementID && <button className="live-secondary" onClick={() => { setEditingRequirementID(""); setRequirementPreview(null); setRequirementText(""); }}>{t("درخواست تازه", "New request")}</button>}
+                </div>
+                {requirementPreview && <article className="live-card" aria-live="polite" tabIndex={-1} data-testid="requirement-preview-card">
+                  <h3>{t("پیش‌نمایش نسخه", "Version preview")} {requirementPreview.preview.version}</h3>
+                  <p>{requirementPreview.preview.raw_text}</p>
+                  {(() => {
+                    const preview = requirementPreview.preview;
+                    const matched = preview.product_candidates?.find((candidate) => candidate.product_id === preview.product_id)?.name || (preview.product_id ? productName(preview.product_id) : "—");
+                    const attributes = preview.required_attributes && Object.keys(preview.required_attributes).length ? Object.entries(preview.required_attributes).map(([key, value]) => `${key}: ${String(value)}`).join("، ") : "—";
+                    const basis = preview.price_basis ? priceBases[preview.price_basis]?.[fa ? 0 : 1] || preview.price_basis : t("نامشخص", "Unknown");
+                    return <dl className="live-structured-preview" data-testid="requirement-structured">
+                      <div><dt>{t("کالا", "Product")}</dt><dd data-testid="parsed-product">{matched}</dd></div>
+                      <div><dt>{t("مقدار", "Quantity")}</dt><dd data-testid="parsed-quantity">{preview.quantity != null ? `${number(preview.quantity)} ${preview.unit || ""}`.trim() : t("نامشخص", "Unknown")}</dd></div>
+                      <div><dt>{t("حداکثر قیمت", "Maximum price")}</dt><dd data-testid="parsed-price">{preview.max_price_amount != null ? `${number(preview.max_price_amount)} ${preview.max_price_currency === "IRR_RIAL" ? t("ریال", "rial") : t("تومان", "toman")}` : t("نامشخص", "Unknown")}</dd></div>
+                      <div><dt>{t("مبنای قیمت", "Price basis")}</dt><dd data-testid="parsed-basis">{basis}</dd></div>
+                      <div><dt>{t("شهر", "City")}</dt><dd data-testid="parsed-location">{preview.location || t("نامشخص", "Unknown")}</dd></div>
+                      <div><dt>{t("مهلت", "Deadline")}</dt><dd data-testid="parsed-deadline">{preview.deadline || t("نامشخص", "Unknown")}</dd></div>
+                      <div><dt>{t("ویژگی‌ها", "Attributes")}</dt><dd data-testid="parsed-attributes">{attributes}</dd></div>
+                    </dl>;
+                  })()}
+                  {requirementPreview.preview.product_candidates?.length > 0 && <div><strong>{t("گزینه‌های کاتالوگ", "Catalog candidates")}</strong>{requirementPreview.preview.product_candidates.map((candidate) => <p key={candidate.product_id}>{candidate.name} · {Math.round(candidate.confidence * 100)}% · {candidate.reason}</p>)}</div>}
+                  {requirementPreview.preview.product_id && <button className="live-secondary" onClick={() => navigate("offers", { product: requirementPreview.preview.product_id! })}>{t("دیدن پیشنهادهای همین کالا", "View offers for this catalog item")}</button>}
+                  {!!requirementPreview.preview.clarifications?.length && <div className="live-alert" data-testid="requirement-clarifications"><strong>{t("نیاز به روشن‌سازی", "Clarification needed")}</strong>{requirementPreview.preview.clarifications.filter((item) => item.blocking !== false).map((item) => <p key={item.field} data-testid={`blocking-clarification-${item.field}`}>{item.message}</p>)}{requirementPreview.preview.clarifications.filter((item) => item.blocking === false).map((item) => <p key={item.field} data-testid={`optional-clarification-${item.field}`} className="live-muted">{t("اختیاری", "Optional")}: {item.message}</p>)}</div>}
+                  <p className="live-muted">{t("تأیید نسخهٔ قدیمی پس از ویرایش پذیرفته نمی‌شود.", "A confirmation for an older version will be rejected after an edit.")}</p>
+                  <div className="live-thread-actions">
+                    <button className="live-primary" data-testid="confirm-requirement" disabled={busy || !!requirementPreview.preview.clarifications?.some((item) => item.blocking !== false) || !requirementPreview.preview.product_id || !requirementPreview.preview.quantity || requirementPreview.requirement.confirmed_version === requirementPreview.preview.version} onClick={() => void mutate(async () => {
+                      const result = await api.confirmRequirement(requirementPreview.requirement.id, requirementPreview.preview.version, requirementPreview.preview.digest);
+                      setRequirementPreview({ requirement: result.data, preview: result.data.current || requirementPreview.preview });
+                      setEditingRequirementID("");
+                    }, t("نسخهٔ درخواست تأیید شد.", "Request version confirmed."))}>{requirementPreview.requirement.confirmed_version === requirementPreview.preview.version ? t("این نسخه تأیید شده است", "This version is confirmed") : t("تأیید همین نسخه", "Confirm this version")}</button>
+                    <button className="live-secondary" data-testid="build-shortlist" disabled={busy || !requirementPreview.requirement.confirmed_version} onClick={() => void mutate(async () => { const result = await api.shortlistRequirement(requirementPreview.requirement.id); setShortlist(result.data); }, t("فهرست مقایسه آماده شد.", "Comparison shortlist is ready."))}>{t("مقایسهٔ پیشنهادها", "Build shortlist")}</button>
+                  </div>
+                </article>}
+                {shortlist && <article className="live-card" data-testid="shortlist-result">
+                  <h3>{t("نتیجهٔ مقایسه", "Shortlist")}</h3>
+                  {shortlist.abstained && <div className="live-alert" data-testid="shortlist-abstention"><strong>{t("پیشنهادی برای رتبه‌بندی تأیید نشد", "No offer was ranked")}</strong><p>{shortlist.reason}</p><p>{shortlist.uncertainty}</p></div>}
+                  {shortlist.items?.map((item) => <div className="live-list-row" key={item.offer_id} data-testid={`shortlist-item-${item.offer_id}`}><div><strong>{t("فروشنده", "Seller")} {item.seller_id}{item.rank ? ` · #${item.rank}` : ""}{item.tied ? ` · ${t("هم‌رتبه", "tied")}` : ""}</strong>{item.price_amount != null && <p data-testid="shortlist-price">{number(item.price_amount)} {item.currency === "IRR_RIAL" ? t("ریال", "rial") : t("تومان", "toman")} · {item.price_basis || t("مبنای نامشخص", "unknown basis")}{item.unit_price_toman != null ? ` · ${number(item.unit_price_toman)} ${t("تومان هر واحد", "toman/unit")}` : ""}</p>}<p data-testid="shortlist-rationale">{item.rationale}</p>{item.clarification_required && <p className="live-warning-text" data-testid="shortlist-clarification">{t("برای مقایسه نیاز به روشن‌سازی دارد.", "Requires clarification before comparison.")}</p>}<small data-testid="shortlist-evidence">{t("منبع", "Source")}: {item.evidence.source_message_id} · {date(item.evidence.revision_at)} · {item.evidence.seller_city || t("شهر نامشخص", "City unknown")}</small><span data-testid="shortlist-unknowns">{item.unknowns?.map((unknown) => <small key={unknown}>{t("نامشخص", "Unknown")}: {unknown}</small>)}</span></div>{!item.clarification_required && <button className="live-secondary" data-testid={`request-availability-${item.offer_id}`} disabled={busy || haltEnabled} onClick={() => void mutate(async () => { const result = await api.requestAvailability(shortlist.requirement_id, item.offer_id); navigate("conversations", { conversation: result.data.conversation.id }); }, t("درخواست بررسی موجودی آماده شد.", "Availability request draft created."))}>{t("بررسی موجودی", "Check availability")}</button>}</div>)}
+                  <div data-testid="shortlist-alternatives">{shortlist.alternatives?.map((cohort) => <p className="live-muted" key={cohort.key}>{cohort.key}: {cohort.sample_size} {t("نمونه", "samples")} · {cohort.reason}{cohort.median_toman ? ` · ${number(cohort.median_toman)} ${t("تومان میانه", "median toman")}` : ""}</p>)}</div>
+                </article>}
+                <h2>{t("درخواست‌های من", "My requests")}</h2>
+                {errorBox(requirements.error, () => void requirements.refresh())}
+                {(requirements.value?.data || []).map((item) => <div className="live-list-row" key={item.id} data-testid={`requirement-row-${item.id}`}><div><strong>{item.current?.raw_text || t("درخواست", "Request")} · v{item.current_version}</strong><small>{item.status}{item.confirmed_version ? ` · ${t("نسخهٔ تأییدشده", "confirmed version")} ${item.confirmed_version}` : ""}</small></div><div className="live-thread-actions"><button className="live-secondary" disabled={busy || !item.confirmed_version || item.status === "abandoned"} onClick={() => void mutate(async () => { const result = await api.shortlistRequirement(item.id); setShortlist(result.data); }, t("فهرست مقایسه آماده شد.", "Comparison shortlist is ready."))}>{t("مقایسه", "Compare")}</button><button className="live-secondary" disabled={busy || item.status === "abandoned"} onClick={() => { setEditingRequirementID(item.id); setRequirementText(item.current?.raw_text || ""); setRequirementPreview(null); setShortlist(null); }}>{t("ویرایش نسخه", "Edit version")}</button><button className="live-secondary" data-testid={`abandon-requirement-${item.id}`} disabled={busy || item.status === "abandoned"} onClick={() => void mutate(() => api.abandonRequirement(item.id), t("درخواست رها شد.", "Request abandoned."))}>{t("رها کردن", "Abandon")}</button></div></div>)}
+                <h2>{t("صندوق پیگیری", "Owner inbox")}</h2>
+                {errorBox(ownerInbox.error, () => void ownerInbox.refresh())}
+                {(ownerInbox.value?.data || []).map((item) => {
+                  const feedback = inboxFeedback?.id === item.id ? inboxFeedback : null;
+                  const opening = inboxLoadingID === item.id;
+                  const marking = inboxReadingID === item.id;
+                  return <div className="live-list-row" key={item.id} data-testid={`inbox-item-${item.id}`} data-inbox-kind={item.kind}>
+                    <div>
+                      <strong>{item.subject || item.kind}</strong>
+                      <small data-testid="inbox-body">{item.body}</small>
+                      <small data-testid="inbox-state">{item.kind} · {date(item.created_at)}{item.read_at ? ` · ${t("خوانده‌شده", "Read")}` : ` · ${t("خوانده‌نشده", "Unread")}`}</small>
+                      {feedback?.status === "unavailable" && <small role="status" className="live-reason" data-testid={`inbox-context-unavailable-${item.id}`}>{t("درخواست مرتبط در دسترس نیست یا دیگر مجاز نیست. فقط جزئیات همین اعلان نمایش داده می‌شود.", "The linked request is missing or no longer accessible. Only this notification's safe details are shown.")}</small>}
+                      {feedback?.status === "error" && <div className="live-alert" role="alert" data-testid={`inbox-context-error-${item.id}`}><span>{translateError(feedback.error, fa)}</span><button type="button" onClick={() => void openInboxItem(item)}>{t("تلاش مجدد", "Retry")}</button></div>}
+                    </div>
+                    <div className="live-thread-actions">
+                      <button type="button" className="live-secondary" data-testid={`open-inbox-${item.id}`} disabled={busy || !!inboxLoadingID} onClick={() => void openInboxItem(item)}>{opening ? t("در حال باز کردن…", "Opening…") : t("باز کردن", "Open")}</button>
+                      <button type="button" className="live-secondary" data-testid={`mark-inbox-read-${item.id}`} disabled={busy || !!inboxReadingID || !!item.read_at} onClick={() => void markInboxRead(item)}>{marking ? t("در حال ثبت…", "Saving…") : item.read_at ? t("خوانده‌شده", "Read") : t("علامت‌گذاری به‌عنوان خوانده‌شده", "Mark as read")}</button>
+                    </div>
+                  </div>;
+                })}
+                  </>
+                ) : (
+                  <p className="live-page-hint">
+                    {t("درخواست خرید فقط برای حساب خریدار فعال است.", "Purchase requests are available only to active buyer accounts.")}
+                  </p>
+                )}
+                {canAssignSources && (
+                  <div className="live-card" data-testid="halt-control">
+                    <h3>{t("کنترل توقف سراسری", "Central outreach halt")}</h3>
+                    {errorBox(haltStatus.error, () => void haltStatus.refresh())}
+                    <p data-testid="halt-status">
+                      {haltStatus.value?.data.enabled
+                        ? t("ارسال متوقف است", "Outreach is halted")
+                        : t("ارسال متوقف نیست", "Outreach is not halted")}
+                      {haltStatus.value?.data.reason
+                        ? ` · ${haltStatus.value.data.reason}`
+                        : ""}
+                    </p>
+                    <p className="live-muted" data-testid="halt-boundary-note">
+                      {t(stopBoundaryCopy[0], stopBoundaryCopy[1])}
+                    </p>
+                    <button
+                      data-testid="halt-toggle"
+                      className={
+                        haltStatus.value?.data.enabled
+                          ? "live-secondary"
+                          : "live-primary"
+                      }
+                      disabled={busy || !haltStatus.value}
+                      onClick={() => {
+                        const nextHalted = !haltStatus.value!.data.enabled;
+                        return void mutate(
+                          async () => {
+                            await api.setHalt(
+                              nextHalted,
+                              nextHalted ? "operator halt from buying workspace" : "",
+                            );
+                          },
+                          nextHalted
+                            ? t(
+                                "توقف سراسری فعال شد. ارسال‌های جدید مسدود شدند؛ پیامی که ارسال آن آغاز شده ممکن است همچنان به فروشنده برسد و تحویل نامعین برای بررسی علامت‌گذاری می‌شود و هرگز به‌صورت خودکار دوباره ارسال نمی‌شود.",
+                                "Outreach halted. New sends are blocked; a message already being sent may still reach the seller, and uncertain delivery is flagged for review and never resent automatically.",
+                              )
+                            : t(
+                                "توقف سراسری برداشته شد. ارسال‌های جدید دوباره مجازند؛ تحویل‌های نامعین قبلی به‌صورت خودکار دوباره ارسال نمی‌شوند.",
+                                "Outreach resumed. New sends are allowed again; earlier uncertain deliveries are not resent automatically.",
+                              ),
+                        );
+                      }}
+                    >
+                      {haltStatus.value?.data.enabled
+                        ? t("ازسرگیری کنترل‌شده", "Resume outreach")
+                        : t("توقف فوری ارسال", "Halt outreach")}
+                    </button>
+                  </div>
+                )}
+              </section>
             )}
             {current.tab === "conversations" && marketplace && (
               <>
@@ -2199,16 +2569,31 @@ export function LiveApp() {
                             details.value.data.conversation.product_id,
                           )}
                         </h2>
-                        <span className="live-pill">
-                          {conversationStates[
-                            details.value.data.conversation.state
-                          ]?.[fa ? 0 : 1] ||
-                            details.value.data.conversation.state}
+                        <span className="live-pill" data-testid="conversation-state">
+                          {details.value.data.conversation.state === "CANCELLED" &&
+                          conversationOutcome.value?.data?.outcome === "abandoned"
+                            ? outcomeLabels.abandoned?.[fa ? 0 : 1] ||
+                              "Owner reported abandoned"
+                            : conversationStates[
+                                details.value.data.conversation.state
+                              ]?.[fa ? 0 : 1] ||
+                              details.value.data.conversation.state}
                         </span>
+                        {detailConversation.invalidated_at && (
+                          <div className="live-alert" data-testid="conversation-invalidated" role="alert">
+                            <strong>{t("این گفت‌وگو غیرفعال شده و فقط برای سابقه نمایش داده می‌شود.", "This conversation is invalidated and shown for history only.")}</strong>
+                            <p>{deliveryReasons[detailConversation.invalidated_reason]?.[fa ? 0 : 1] || detailConversation.invalidated_reason || t("شرایط آگهی یا مجوز تغییر کرده است.", "Listing terms or authorization changed.")}</p>
+                            <p>{t("هیچ اقدام جدیدی از این صفحه مجاز نیست.", "No new action is permitted from this page.")}</p>
+                          </div>
+                        )}
                         {(() => {
                           const failed = (
                             details.value.data.messages || []
-                          ).find((m) => m.last_error);
+                          ).find(
+                            (m) =>
+                              m.last_error &&
+                              !["cancelled", "sent"].includes(m.status || ""),
+                          );
                           if (!failed) return null;
                           return (
                             <div className="live-delivery-failure-alert">
@@ -2244,6 +2629,8 @@ export function LiveApp() {
                                   {t("بررسی مجدد", "Recheck")}
                                 </button>
                                 {canAssignSources &&
+                                  !haltEnabled &&
+                                  !hasUncertainDelivery &&
                                   details.value.data.conversation.state ===
                                     "PAUSED" && (
                                     <button
@@ -2276,107 +2663,393 @@ export function LiveApp() {
                             </div>
                           );
                         })()}
+                        <section className="live-card" aria-label={t("شواهد فروشنده", "Seller evidence")}>
+                          <h3>{t("شواهد همین گفت‌وگو", "Evidence for this conversation")}</h3>
+                          {errorBox(conversationClaims.error, () => void conversationClaims.refresh())}
+                          {(conversationClaims.value?.data || []).map((claim) => {
+                            const expired = claim.expired || !!claim.expires_at && Date.parse(claim.expires_at) <= Date.now();
+                            const stale = claim.stale || false;
+                            const currentEvidence = claim.status === "approved" && !claim.conflict && !stale && !expired;
+                            const stateLabel = currentEvidence ? t("بازبینی‌شده و جاری (نه تأیید مستقل)", "Reviewed and current (not independent verification)") : claim.status === "superseded" ? t("جایگزین‌شده", "Superseded") : claim.status === "rejected" ? t("ردشده", "Rejected") : claim.conflict ? t("تعارض", "Conflicting") : stale ? t("کهنه", "Stale") : expired ? t("منقضی", "Expired") : claim.value_text === "unavailable" ? t("ناموجود", "Unavailable") : claim.status;
+                            return <div className="live-list-row" key={claim.id} data-testid={`claim-row-${claim.id}`}><div><strong>{claim.field}: {claim.value_text || claim.value_amount || "—"} · {stateLabel} · v{claim.version}</strong><small>{t("منبع", "Source")}: {claim.source_message_id} · {claim.provenance}{claim.listing_revision ? ` · ${t("نسخهٔ آگهی", "listing revision")} ${date(claim.listing_revision)}` : ""}{claim.expires_at ? ` · ${t("اعتبار تا", "Fresh until")} ${date(claim.expires_at)}` : ` · ${t("بدون تاریخ انقضا", "No expiry supplied")}`}</small>{claim.conflict && !["superseded", "rejected"].includes(claim.status) && <small className="live-error-text">{t("با ادعای دیگری تعارض دارد؛ تأییدشده محسوب نمی‌شود.", "Conflicts with another claim and is not treated as verified.")}</small>}{stale && <small className="live-error-text">{t("آگهی تغییر کرده و این شاهد برای تصمیم جاری کهنه است.", "The listing changed; this evidence is stale for the current decision.")}</small>}{expired && <small className="live-error-text">{t("اعتبار این شاهد پایان یافته است.", "This evidence has expired.")}</small>}{claim.review_note && <small>{t("یادداشت بازبینی", "Review note")}: {claim.review_note}</small>}</div>{claim.status === "pending" && !stale && !expired && !conversationInvalidated && <div className="live-thread-actions"><button className="live-primary" disabled={busy} onClick={() => void mutate(() => api.reviewClaim(claim.id, true, "owner reviewed conversation evidence", claim.version), t("شاهد تأیید شد.", "Evidence accepted."))}>{t("تأیید شاهد", "Accept evidence")}</button><button className="live-secondary" disabled={busy} onClick={() => void mutate(() => api.reviewClaim(claim.id, false, "owner rejected conversation evidence", claim.version), t("شاهد رد شد.", "Evidence rejected."))}>{t("رد", "Reject")}</button></div>}</div>;
+                          })}
+                          {!conversationClaims.loading && !conversationClaims.error && !(conversationClaims.value?.data.length) && <p className="live-muted">{t("هنوز شاهد فروشنده‌ای برای این گفت‌وگو ثبت نشده است.", "No seller evidence is recorded for this conversation yet.")}</p>}
+                          <p className="live-muted">{t("اطلاعات خصوصی فقط در همین گفت‌وگوی مجاز نمایش داده می‌شود.", "Private evidence is shown only within this authorized conversation.")}</p>
+                        </section>
+                        <section className="live-card" data-testid="quote-versions">
+                          <h3>{t("پیش‌نویس‌های قیمت", "Quote versions")}</h3>
+                          {errorBox(conversationQuotes.error, () => void conversationQuotes.refresh())}
+                          {(conversationQuotes.value?.data || []).map((quote) => {
+                            const statusLabel = quoteStatuses[quote.status]?.[fa ? 0 : 1] || quote.status;
+                            const exhausted = quote.exhausted || quote.round >= quote.max_rounds;
+                            const expired = !!quote.expires_at && Date.parse(quote.expires_at) <= Date.now();
+                            return <div className="live-list-row" key={quote.id} data-testid={`quote-row-${quote.id}`} data-quote-status={quote.status} data-quote-direction={quote.direction}><div><strong>v{quote.version} · {quote.direction === "seller" ? t("قیمت فروشنده", "Seller quote") : t("پیش‌نویس خریدار", "Buyer draft")} · {number(quote.price_amount)} {quote.price_currency === "IRR_RIAL" ? t("ریال", "rial") : t("تومان", "toman")} · {statusLabel}</strong><small>{t("دور", "Round")} {quote.round}/{quote.max_rounds} · {priceBases[quote.price_basis]?.[fa ? 0 : 1] || quote.price_basis}{quote.pack_size ? ` · ${quote.pack_size} ${t("عدد در بسته", "per pack")}` : ""} · {t("غیرالزام‌آور", "Nonbinding")}{quote.expires_at ? ` · ${t("اعتبار تا", "Expires")} ${date(quote.expires_at)}` : ""}{quote.listing_revision ? ` · ${t("نسخهٔ آگهی", "Listing revision")} ${date(quote.listing_revision)}` : ""}</small>{exhausted && <small className="live-warning-text" data-testid={`quote-exhausted-${quote.id}`}>{t("سقف دورهای مذاکره تمام شد؛ پیشنهاد متقابل جدید مجاز نیست.", "Negotiation round limit reached; no further counter is allowed.")}</small>}{expired && <small className="live-error-text" data-testid={`quote-expired-${quote.id}`}>{t("این قیمت منقضی شده و مبنای اقدام جدید نیست.", "This quote is expired and cannot ground a new action.")}</small>}</div></div>;
+                          })}
+                          {(() => {
+                            const allQuotes = [...(conversationQuotes.value?.data || [])].sort((a, b) => b.version - a.version);
+                            const latestQuote = allQuotes[0];
+                            const latestSellerQuote = latestQuote && latestQuote.direction === "seller" && ["pending", "countered"].includes(latestQuote.status) ? latestQuote : undefined;
+                            if (!latestSellerQuote) return null;
+                            const quoteExhausted = latestSellerQuote.exhausted || latestSellerQuote.round >= latestSellerQuote.max_rounds;
+                            const quoteExpired = !!latestSellerQuote.expires_at && Date.parse(latestSellerQuote.expires_at) <= Date.now();
+                            if (conversationInvalidated) return <p className="live-muted" data-testid="counter-unavailable-invalidated">{t("پس از غیرفعال‌شدن گفت‌وگو پیشنهاد متقابل مجاز نیست.", "A counter is not permitted after the conversation is invalidated.")}</p>;
+                            if (conversationTerminal || conversationOutcome.value?.data) return null;
+                            if (quoteExhausted) return <div className="live-alert" data-testid="negotiation-exhausted"><strong>{t("مذاکره به سقف دورها رسید", "Negotiation round limit reached")}</strong><p>{t("پیشنهاد متقابل جدید مجاز نیست؛ می‌توانید نتیجه را ثبت کنید.", "No further counter is allowed; you can record the outcome.")}</p></div>;
+                            if (quoteExpired) return <div className="live-alert" data-testid="quote-expired"><strong>{t("مهلت این قیمت تمام شده است", "This quote has expired")}</strong><p>{t("فروشنده باید قیمت تازه‌ای بفرستد؛ اقدام روی نسخهٔ منقضی مجاز نیست.", "The seller must send a fresh quote; acting on the expired version is not permitted.")}</p></div>;
+                            const currentCounterApproval = counterApproval
+                              ? (approvals.value?.data || []).find((approval) => approval.id === counterApproval.id) || counterApproval
+                              : null;
+                            return <div className="live-card" data-testid="counter-approval"><h4>{t("پیشنهاد متقابل غیرالزام‌آور", "Nonbinding counteroffer")}</h4><p className="live-muted" data-testid="counter-binding-note">{t("پس از تأیید دقیق، پیشنهاد غیرالزام‌آور ثبت و پیام متناظر برای همین نسخهٔ قیمت در صف فروشنده قرار می‌گیرد. این اقدام خریدی انجام نمی‌دهد. اگر قیمت فروشنده تغییر کند، تأیید باطل می‌شود و بررسی تازه لازم است.", "After exact approval, the nonbinding counter is recorded and its exact message for this quote version is queued to the seller. This does not place an order. If the seller changes the quote, the approval is revoked and a fresh review is required.")}</p><label className="live-field"><span>{t("مبلغ", "Amount")}</span><input inputMode="numeric" value={counterAmount} onChange={(e) => setCounterAmount(e.target.value)} /></label><label className="live-field"><span>{t("واحد پول", "Currency")}</span><select value={counterCurrency} onChange={(e) => setCounterCurrency(e.target.value)}><option value="IRR_TOMAN">{t("تومان", "Toman")}</option><option value="IRR_RIAL">{t("ریال", "Rial")}</option></select></label><label className="live-field"><span>{t("مبنای قیمت", "Price basis")}</span><select value={counterBasis} onChange={(e) => setCounterBasis(e.target.value)}><option value="unit">{t("هر واحد", "Per unit")}</option><option value="pack">{t("هر بسته", "Per pack")}</option></select></label>{counterBasis === "pack" && <label className="live-field"><span>{t("تعداد در بسته", "Units per pack")}</span><input inputMode="numeric" value={counterPackSize} onChange={(e) => setCounterPackSize(e.target.value)} /></label>}<div className="live-thread-actions">{!currentCounterApproval && <button className="live-secondary" data-testid="review-counter" disabled={busy || haltEnabled || !Number(counterAmount) || (counterBasis === "pack" && !Number(counterPackSize))} onClick={() => void mutate(async () => {
+                              const amount = Number(counterAmount);
+                              const packSize = counterBasis === "pack" ? Number(counterPackSize) : undefined;
+                              const created = await api.createActionApproval({ action_type: "counter", conversation_id: current.conversation, quote_id: latestSellerQuote.id, price_amount: amount, price_currency: counterCurrency, price_basis: counterBasis, pack_size: packSize, quantity: latestSellerQuote.quantity, expires_at: new Date(Date.now() + 15 * 60_000).toISOString() });
+                              setCounterApproval(created.data);
+                              const approved = await api.approveAction(created.data.id, created.data.action_digest);
+                              setCounterApproval(approved.data);
+                            }, t("تأیید دقیق اقدام آماده شد.", "Exact action approval is ready."))}>{t("بازبینی و تأیید پیشنهاد متقابل", "Review and approve counteroffer")}</button>}{currentCounterApproval?.status === "approved" && <button className="live-primary" data-testid="save-counter-draft" disabled={busy || haltEnabled || !Number(counterAmount)} onClick={() => void mutate(async () => {
+                              const saved = await api.proposeCounter(current.conversation, { approval_id: currentCounterApproval.id, quote_id: latestSellerQuote.id, price_amount: Number(counterAmount), price_currency: counterCurrency, price_basis: counterBasis, pack_size: counterBasis === "pack" ? Number(counterPackSize) : undefined, quantity: latestSellerQuote.quantity });
+                              setCounterNotice(`${t("پیشنهاد متقابل ثبت شد", "Counter recorded")} · v${saved.data.version} · ${t("پیام دقیق در صف تأییدشده قرار گرفت", "exact approved message queued")}`);
+                              setCounterApproval(null);
+                            }, t("پیش‌نویس غیرالزام‌آور ثبت شد.", "Nonbinding counter draft recorded."))}>{t("ثبت پیشنهاد متقابل", "Send approved counteroffer")}</button>}{currentCounterApproval && ["pending", "approved"].includes(currentCounterApproval.status) && <button className="live-secondary" data-testid="decline-counter-approval" disabled={busy} onClick={() => void mutate(async () => { await api.revokeAction(currentCounterApproval.id); setCounterApproval(null); }, t("تأیید اقدام باطل شد. " + stopBoundarySuffix[0], "Action approval revoked. " + stopBoundarySuffix[1]))}>{t("رد / لغو تأیید", "Decline / revoke approval")}</button>}</div>{currentCounterApproval && <small data-testid="counter-approval-status">{t("وضعیت تأیید", "Approval status")}: {approvalStatuses[currentCounterApproval.status]?.[fa ? 0 : 1] || currentCounterApproval.status} · {t("انقضا", "expires")} {date(currentCounterApproval.expires_at)}{currentCounterApproval.revoked_at ? ` · ${t("ابطال", "revoked")} ${date(currentCounterApproval.revoked_at)}` : ""}</small>}{haltEnabled && <p className="live-muted" role="status">{t("توقف فوری فعال است؛ اقدام‌های تأیید و پیش‌نویس مسدودند.", "Emergency halt is active; approval and draft actions are blocked.")}</p>}{counterNotice && <p role="status" data-testid="counter-notice">{counterNotice}</p>}</div>;
+                          })()}
+                        </section>
+                        <section className="live-card" data-testid="conversation-approvals">
+                          <h3>{t("تاریخچهٔ تأییدها", "Approval history")}</h3>
+                          {errorBox(approvals.error, () => void approvals.refresh())}
+                          {relatedApprovals.map((approval) => {
+                            const statusLabel = approvalStatuses[approval.status]?.[fa ? 0 : 1] || approval.status;
+                            return <div className="live-list-row" key={approval.id} data-testid={`approval-row-${approval.id}`}><div><strong>{approval.action_type} · {statusLabel}</strong><small>{t("انقضا", "Expires")}: {date(approval.expires_at)}{approval.revoked_at ? ` · ${t("ابطال", "Revoked")}: ${date(approval.revoked_at)}` : ""}{approval.used_at ? ` · ${t("مصرف", "Consumed")}: ${date(approval.used_at)}` : ""}</small>{approval.status === "expired" && <small className="live-reason">{t("این تأیید منقضی است و مجاز نیست.", "This approval is expired and cannot authorize an action.")}</small>}{approval.status === "revoked" && <small className="live-reason">{t("این تأیید باطل شده است.", "This approval has been revoked.")}</small>}</div>{["pending", "approved"].includes(approval.status) && !conversationInvalidated && <button className="live-secondary" disabled={busy} onClick={() => void mutate(async () => { await api.revokeAction(approval.id); if (counterApproval?.id === approval.id) setCounterApproval(null); }, t("تأیید باطل شد. " + stopBoundarySuffix[0], "Approval revoked. " + stopBoundarySuffix[1]))}>{t("لغو تأیید", "Revoke approval")}</button>}</div>;
+                          })}
+                          {!approvals.loading && !approvals.error && relatedApprovals.length === 0 && <p className="live-muted">{t("تأییدی برای این گفت‌وگو ثبت نشده است.", "No approval records for this conversation yet.")}</p>}
+                        </section>
+                        <section className="live-card" data-testid="conversation-outcome">
+                          <h3>{t("نتیجهٔ گزارش‌شده توسط خریدار", "Owner-reported outcome")}</h3>
+                          <p className="live-muted">{t("این نتیجه فقط گزارش مالک است؛ پرسو خرید یا پرداختی انجام نمی‌دهد.", "This outcome is owner-reported only; Persop does not execute a purchase or payment.")}</p>
+                          {errorBox(conversationOutcome.error, () => void conversationOutcome.refresh())}
+                          {conversationOutcome.value?.data ? <p data-testid="recorded-outcome">{outcomeLabels[conversationOutcome.value.data.outcome]?.[fa ? 0 : 1] || conversationOutcome.value.data.outcome}{conversationOutcome.value.data.notes ? ` · ${conversationOutcome.value.data.notes}` : ""}</p> : <><div className="live-field"><label htmlFor="outcome-note">{t("یادداشت اختیاری", "Optional note")}</label><textarea id="outcome-note" value={outcomeNotes} rows={2} onChange={(e) => setOutcomeNotes(e.target.value)} /></div><div className="live-thread-actions">{([["bought", "ثبت خرید", "Report bought"], ["declined", "صرف‌نظر شد", "Declined"], ["abandoned", "رها شد", "Abandoned"]] as const).map(([outcome, faLabel, enLabel]) => <button className="live-secondary" key={outcome} data-testid={`report-outcome-${outcome}`} disabled={busy || haltEnabled || conversationInvalidated} onClick={() => void mutate(async () => { const created = await api.createActionApproval({ action_type: "outcome", conversation_id: current.conversation, outcome, notes: outcomeNotes, expires_at: new Date(Date.now() + 15 * 60_000).toISOString() }); await api.approveAction(created.data.id, created.data.action_digest); await api.reportOutcome(current.conversation, outcome, outcomeNotes, created.data.id); }, t("نتیجه ثبت شد.", "Outcome recorded."))}>{t(faLabel, enLabel)}</button>)}</div></>}
+                        </section>
                         <div className="live-messages">
-                          {(details.value.data.messages || []).map(
-                            (message) => (
+                          {detailMessages.map((message) => {
+                            const statusLabel = message.status
+                              ? messageStatuses[message.status]?.[fa ? 0 : 1] || message.status
+                              : message.sender === "seller"
+                                ? t("فروشنده", "Seller")
+                                : t("خریدار", "Buyer");
+                            const approvalLabel = message.approval_status
+                              ? approvalStatuses[message.approval_status]?.[fa ? 0 : 1] || message.approval_status
+                              : "";
+                            const reasonKey =
+                              message.status === "uncertain"
+                                ? message.uncertain_reason
+                                : message.cancel_reason;
+                            const reasonLabel = reasonKey
+                              ? deliveryReasons[reasonKey]?.[fa ? 0 : 1] || reasonKey
+                              : "";
+                            const uncertain = message.status === "uncertain";
+                            return (
                               <div
-                                className={`live-message ${message.sender === "seller" ? "seller" : ""}`}
+                                className={`live-message ${message.sender === "seller" ? "seller" : ""} ${uncertain ? "uncertain" : ""}`}
                                 key={message.id}
+                                data-delivery-status={message.status || ""}
+                                data-message-id={message.id}
                               >
                                 <p>{message.text}</p>
-                                <small>
-                                  {date(message.sent_at)} ·{" "}
-                                  {message.status
-                                    ? messageStatuses[message.status]?.[
-                                        fa ? 0 : 1
-                                      ] || message.status
-                                    : message.sender === "seller"
-                                      ? t("فروشنده", "Seller")
-                                      : t("خریدار", "Buyer")}
-                                </small>
-                                {message.last_error && (
-                                  <p className="live-error-text">
-                                    {translateError(message.last_error, fa)}
-                                  </p>
+                                <div className="live-message-state">
+                                  <span className="live-delivery-state">
+                                    {statusLabel}
+                                  </span>
+                                  {message.delivered === true && message.status === "sent" && (
+                                    <span className="live-delivery-confirmed">
+                                      {t("تحویل قطعی", "Confirmed sent")}
+                                    </span>
+                                  )}
+                                  {uncertain && (
+                                    <span className="live-delivery-uncertain">
+                                      {t("ارسال‌شده نشان داده نمی‌شود", "Not shown as sent")}
+                                    </span>
+                                  )}
+                                  {approvalLabel && (
+                                    <span
+                                      className={`live-approval-state ${message.approval_status === "expired" ? "is-expired" : ""} ${message.approval_status === "revoked" ? "is-revoked" : ""}`}
+                                    >
+                                      {t("تأیید", "Approval")}: {approvalLabel}
+                                    </span>
+                                  )}
+                                </div>
+                                <small>{date(message.sent_at)}</small>
+                                {approvalLabel && (message.approval_expires_at || message.approval_revoked_at) && (
+                                  <small className="live-approval-meta">
+                                    {message.approval_expires_at
+                                      ? `${t("انقضای تأیید", "Approval expiry")}: ${date(message.approval_expires_at)}`
+                                      : ""}
+                                    {message.approval_revoked_at
+                                      ? ` · ${t("ابطال تأیید", "Approval revoked")}: ${date(message.approval_revoked_at)}`
+                                      : ""}
+                                  </small>
+                                )}
+                                {reasonLabel && (
+                                  <small className="live-reason">
+                                    {uncertain
+                                      ? t("دلیل نامشخص بودن", "Uncertainty reason")
+                                      : t("دلیل لغو", "Cancel reason")}
+                                    : {reasonLabel}
+                                  </small>
+                                )}
+                                {message.status === "exhausted" && (
+                                  <small className="live-reason">
+                                    {t(
+                                      "تلاش‌ها تمام شده است؛ ارسال مجدد خودکار انجام نمی‌شود.",
+                                      "Retries are exhausted; no automatic resend will occur.",
+                                    )}
+                                  </small>
+                                )}
+                                {message.last_error &&
+                                  (message.status === "cancelled" ? (
+                                    <small className="live-reason">
+                                      {translateError(message.last_error, fa)}
+                                    </small>
+                                  ) : (
+                                    <p className="live-error-text">
+                                      {translateError(message.last_error, fa)}
+                                    </p>
+                                  ))}
+                                {message.approval_status === "expired" && (
+                                  <small className="live-reason">
+                                    {t(
+                                      "این تأیید منقضی شده و دیگر مجاز نیست؛ برای ادامه تأیید تازه لازم است.",
+                                      "This approval expired and is no longer valid; a fresh approval is required.",
+                                    )}
+                                  </small>
+                                )}
+                                {message.approval_status === "revoked" && (
+                                  <small className="live-reason">
+                                    {t(
+                                      "این تأیید باطل شده و دیگر مجاز نیست.",
+                                      "This approval was revoked and can no longer authorize a send.",
+                                    )}
+                                  </small>
+                                )}
+                                {uncertain && !canAssignSources && (
+                                  <small>
+                                    {t(
+                                      "وضعیت نامشخص است؛ بازبینی اپراتور لازم است.",
+                                      "Delivery is uncertain and requires operator review.",
+                                    )}
+                                  </small>
+                                )}
+                                {uncertain && canAssignSources && (
+                                  <div
+                                    className="live-delivery-disposition"
+                                    data-testid={`delivery-disposition-${message.id}`}
+                                  >
+                                    <div className="live-field">
+                                      <label htmlFor={`delivery-evidence-${message.id}`}>{t("شواهد اپراتور", "Operator evidence")}</label>
+                                      <textarea
+                                        id={`delivery-evidence-${message.id}`}
+                                        rows={2}
+                                        value={deliveryEvidence[message.id] || ""}
+                                        placeholder={t(
+                                          "شواهد بررسی نتیجهٔ تحویل را ثبت کنید",
+                                          "Record evidence reviewed for this delivery outcome",
+                                        )}
+                                        onChange={(event) =>
+                                          setDeliveryEvidence((current) => ({
+                                            ...current,
+                                            [message.id]: event.target.value,
+                                          }))
+                                        }
+                                      />
+                                    </div>
+                                    <div className="live-thread-actions">
+                                      <button
+                                        className="live-primary"
+                                        disabled={
+                                          busy ||
+                                          !(deliveryEvidence[message.id] || "").trim()
+                                        }
+                                        onClick={() =>
+                                          void mutate(async () => {
+                                            await api.resolveDelivery(
+                                              current.conversation,
+                                              message.id,
+                                              "sent",
+                                              deliveryEvidence[message.id].trim(),
+                                            );
+                                            setDeliveryEvidence((current) => ({
+                                              ...current,
+                                              [message.id]: "",
+                                            }));
+                                          }, t("ارسال تأیید شد.", "Delivery confirmed."))
+                                        }
+                                      >
+                                        {t("تأیید ارسال", "Confirm sent")}
+                                      </button>
+                                      <button
+                                        className="live-secondary"
+                                        disabled={
+                                          busy ||
+                                          !(deliveryEvidence[message.id] || "").trim()
+                                        }
+                                        onClick={() =>
+                                          void mutate(async () => {
+                                            await api.resolveDelivery(
+                                              current.conversation,
+                                              message.id,
+                                              "not_sent",
+                                              deliveryEvidence[message.id].trim(),
+                                            );
+                                            setDeliveryEvidence((current) => ({
+                                              ...current,
+                                              [message.id]: "",
+                                            }));
+                                          }, t("عدم ارسال تأیید شد.", "Non-delivery confirmed."))
+                                        }
+                                      >
+                                        {t("تأیید عدم ارسال", "Confirm not sent")}
+                                      </button>
+                                    </div>
+                                  </div>
                                 )}
                               </div>
-                            ),
-                          )}
+                            );
+                          })}
                         </div>
-                        <div className="live-thread-actions">
-                          {canAssignSources &&
-                            details.value.data.conversation.state ===
-                              "AWAITING_APPROVAL" && (
+                        {detailConversation.state === "AWAITING_APPROVAL" && !conversationInvalidated && (
+                          <section
+                            className="live-card live-approval-card"
+                            data-testid="contact-approval"
+                          >
+                            <h3>{t("تأیید پیام دقیق تماس", "Approve exact contact message")}</h3>
+                            <p className="live-muted">
+                              {t(
+                                "فروشنده دقیقاً همین متن را پس از تأیید دریافت می‌کند. تأیید به نسخهٔ آگهی، نسخهٔ درخواست، حساب تلگرام و شرایط فعلی متصل می‌شود.",
+                                "The seller receives exactly this text after approval. The approval is bound to the listing revision, requirement version, Telegram account, and current terms.",
+                              )}
+                            </p>
+                            {detailConversation.approval_legacy && (
+                              <div className="live-alert" role="alert">
+                                {t(
+                                  "این گفت‌وگو تأیید قدیمی بدون اتصال دقیق دارد و اجازهٔ ارسال ندارد.",
+                                  "This conversation carries a legacy approval without exact binding and cannot authorize a send.",
+                                )}
+                              </div>
+                            )}
+                            <div className="live-field">
+                              <label htmlFor="contact-message">{t("متن دقیق پیام به فروشنده", "Exact message to seller")}</label>
+                              <textarea
+                                id="contact-message"
+                                rows={3}
+                                maxLength={2000}
+                                value={approvalMessage}
+                                disabled={
+                                  !canApproveConversation ||
+                                  busy ||
+                                  haltEnabled ||
+                                  !session.value?.data.outreach_enabled ||
+                                  !!detailConversation.approval_legacy
+                                }
+                                onChange={(event) => setApprovalMessage(event.target.value)}
+                              />
+                            </div>
+                            <small>
+                              {t("همین متن در صف ارسال قرار می‌گیرد.", "This exact text is what will be queued.")}{" "}
+                              · {approvalMessage.length}/2000
+                            </small>
+                            <div className="live-thread-actions">
                               <button
                                 className="live-primary"
+                                data-testid="approve-contact-message"
                                 disabled={
-                                  busy || !session.value?.data.outreach_enabled
+                                  !canApproveConversation ||
+                                  busy ||
+                                  haltEnabled ||
+                                  !session.value?.data.outreach_enabled ||
+                                  !approvalMessage.trim() ||
+                                  !!detailConversation.approval_legacy
                                 }
                                 onClick={() =>
-                                  void mutate(
-                                    () =>
-                                      api.action(
-                                        current.conversation,
-                                        "approve",
-                                      ),
-                                    t(
-                                      "درخواست ارسال در صف قرار گرفت.",
-                                      "Outreach queued.",
-                                    ),
-                                  )
+                                  void mutate(async () => {
+                                    await api.action(
+                                      current.conversation,
+                                      "approve",
+                                      approvalMessage.trim(),
+                                    );
+                                    setApprovalMessage("");
+                                  }, t("درخواست ارسال در صف قرار گرفت.", "Outreach queued."))
                                 }
                               >
                                 <Check size={18} />
+                                {t("تأیید و صف پیام دقیق", "Approve exact message")}
+                              </button>
+                            </div>
+                            {!session.value?.data.outreach_enabled && (
+                              <p className="live-muted">
+                                {t("ارسال پیام غیرفعال است.", "Messaging is disabled.")}
+                              </p>
+                            )}
+                            {haltEnabled && (
+                              <p className="live-muted" role="status">
                                 {t(
-                                  "ارسال درخواست رضایت",
-                                  "Approve consent request",
+                                  "توقف فوری فعال است؛ تأیید و ارسال مسدود است.",
+                                  "Emergency halt is active; approval and dispatch are blocked.",
                                 )}
-                              </button>
+                              </p>
                             )}
-                          {canAssignSources &&
-                            details.value.data.conversation.state ===
-                              "PAUSED" && (
-                              <button
-                                className="live-primary"
-                                disabled={busy}
-                                onClick={() =>
-                                  void mutate(
-                                    () =>
-                                      api.action(
-                                        current.conversation,
-                                        "resume",
-                                      ),
-                                    t(
-                                      "گفت‌وگو از سر گرفته شد.",
-                                      "Conversation resumed.",
-                                    ),
-                                  )
-                                }
-                              >
-                                <Play size={17} />
-                                {t("ادامه", "Resume conversation")}
-                              </button>
+                            {!canApproveConversation && (
+                              <p className="live-muted">
+                                {t(
+                                  "فقط خریدار مالک یا مدیر می‌تواند این گفت‌وگو را تأیید کند.",
+                                  "Only the owning buyer or an administrator can approve this conversation.",
+                                )}
+                              </p>
                             )}
+                          </section>
+                        )}
+                        <div className="live-thread-actions">
+                          {canAssignSources && detailConversation.state === "PAUSED" && !conversationInvalidated && (
+                            <button
+                              className="live-primary"
+                              data-testid="resume-conversation"
+                              disabled={busy || haltEnabled || hasUncertainDelivery}
+                              title={
+                                haltEnabled
+                                  ? t("توقف فوری فعال است", "Emergency halt is active")
+                                  : hasUncertainDelivery
+                                    ? t(
+                                        "ابتدا نتیجهٔ تحویل نامشخص را بررسی کنید",
+                                        "Resolve uncertain delivery first",
+                                      )
+                                    : undefined
+                              }
+                              onClick={() =>
+                                void mutate(
+                                  () => api.action(current.conversation, "resume"),
+                                  t("گفت‌وگو از سر گرفته شد.", "Conversation resumed."),
+                                )
+                              }
+                            >
+                              <Play size={17} />
+                              {t("ادامه", "Resume conversation")}
+                            </button>
+                          )}
                           {canAssignSources &&
+                            !conversationInvalidated &&
                             ![
                               "COMPLETED",
                               "DECLINED",
                               "OPTED_OUT",
                               "PAUSED",
-                            ].includes(
-                              details.value.data.conversation.state,
-                            ) && (
+                              "CLOSED",
+                              "CANCELLED",
+                            ].includes(detailConversation.state) && (
                               <button
                                 className="live-secondary"
+                                data-testid="pause-conversation"
                                 disabled={busy}
                                 onClick={() =>
                                   void mutate(
-                                    () =>
-                                      api.action(current.conversation, "pause"),
-                                    t(
-                                      "گفت‌وگو متوقف شد.",
-                                      "Conversation paused.",
-                                    ),
+                                    () => api.action(current.conversation, "pause"),
+                                    t("گفت‌وگو متوقف شد. " + stopBoundarySuffix[0], "Conversation paused. " + stopBoundarySuffix[1]),
                                   )
                                 }
                               >
@@ -2384,27 +3057,27 @@ export function LiveApp() {
                                 {t("توقف", "Pause")}
                               </button>
                             )}
-                          {canAssignSources &&
-                            !["COMPLETED", "DECLINED", "OPTED_OUT"].includes(
-                              details.value.data.conversation.state,
-                            ) &&
-                            details.value.data.conversation.state !==
-                              "AWAITING_APPROVAL" && (
+                          {canApproveConversation &&
+                            !conversationInvalidated &&
+                            ![
+                              "COMPLETED",
+                              "DECLINED",
+                              "OPTED_OUT",
+                              "CLOSED",
+                              "CANCELLED",
+                            ].includes(detailConversation.state) && (
                               <button
                                 className="live-secondary"
+                                data-testid="cancel-conversation"
                                 disabled={busy}
                                 onClick={() =>
                                   void mutate(
-                                    () =>
-                                      api.action(current.conversation, "close"),
-                                    t(
-                                      "گفت‌وگو بسته شد.",
-                                      "Conversation closed.",
-                                    ),
+                                    () => api.action(current.conversation, "close"),
+                                    t("گفت‌وگو لغو شد. " + stopBoundarySuffix[0], "Conversation cancelled. " + stopBoundarySuffix[1]),
                                   )
                                 }
                               >
-                                {t("بستن گفت‌وگو", "Close conversation")}
+                                {t("لغو گفت‌وگو", "Cancel conversation")}
                               </button>
                             )}
                         </div>
@@ -2445,6 +3118,7 @@ export function LiveApp() {
                             "DECLINED",
                             "OPTED_OUT",
                             "CLOSED",
+                            "CANCELLED",
                           ].includes(c.state),
                         ).length,
                       };
@@ -2468,6 +3142,7 @@ export function LiveApp() {
                             "DECLINED",
                             "OPTED_OUT",
                             "CLOSED",
+                            "CANCELLED",
                           ].includes(c.state);
                         return true;
                       });
@@ -2521,10 +3196,16 @@ export function LiveApp() {
                                   </strong>
                                   <small>{date(conversation.updated_at)}</small>
                                 </div>
-                                <span className="live-pill">
-                                  {conversationStates[conversation.state]?.[
-                                    fa ? 0 : 1
-                                  ] || conversation.state}
+                                <span className="live-pill" data-testid={`conversation-row-state-${conversation.id}`}>
+                                  {conversation.invalidated_at
+                                    ? t("غیرفعال‌شده", "Invalidated")
+                                    : conversation.state === "CANCELLED" &&
+                                        conversation.outcome === "abandoned"
+                                      ? outcomeLabels.abandoned?.[fa ? 0 : 1] ||
+                                        "Owner reported abandoned"
+                                      : conversationStates[conversation.state]?.[
+                                          fa ? 0 : 1
+                                        ] || conversation.state}
                                 </span>
                                 <ChevronLeft size={18} />
                               </button>
@@ -2693,7 +3374,8 @@ export function LiveApp() {
               {t(
                 "پایش این منبع متوقف می‌شود. پیام‌های ذخیره‌شده طبق سیاست نگهداری باقی می‌مانند.",
                 "Monitoring stops. Previously stored messages follow the retention policy.",
-              )}
+              )}{" "}
+              {t(stopBoundarySuffix[0], stopBoundarySuffix[1])}
             </p>
             <div>
               <button
@@ -2712,7 +3394,7 @@ export function LiveApp() {
                       await api.removeSource(confirmDelete.id);
                       setConfirmDelete(null);
                     },
-                    t("منبع حذف شد.", "Source removed."),
+                    t("منبع حذف شد. " + stopBoundarySuffix[0], "Source removed. " + stopBoundarySuffix[1]),
                   )
                 }
               >

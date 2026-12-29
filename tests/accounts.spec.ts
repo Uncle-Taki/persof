@@ -9,9 +9,7 @@ async function login(page: Page, username: string, pass: string) {
   await page.goto("/");
   await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Password", { exact: true }).fill(pass);
-  await page
-    .getByRole("button", { name: "Log in", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.locator(".live-header")).toBeVisible();
 }
 test.describe("server-backed accounts", () => {
@@ -50,7 +48,10 @@ test.describe("server-backed accounts", () => {
     await buyer
       .getByRole("button", { name: "Save profile", exact: true })
       .click();
-    await expect(buyer.getByRole("status").filter({ hasText: "Profile saved" })).toBeVisible();
+    const accountPanel = buyer.locator(".live-account");
+    await expect(
+      accountPanel.getByRole("status").filter({ hasText: "Profile saved" }),
+    ).toBeVisible();
     await buyer.getByLabel("Preferred city", { exact: true }).fill("تهران");
     await buyer
       .getByRole("combobox", { name: "Number format", exact: true })
@@ -58,7 +59,9 @@ test.describe("server-backed accounts", () => {
     await buyer
       .getByRole("button", { name: "Save preferences", exact: true })
       .click();
-    await expect(buyer.getByRole("status").filter({ hasText: "Preferences saved" })).toBeVisible();
+    await expect(
+      accountPanel.getByRole("status").filter({ hasText: "Preferences saved" }),
+    ).toBeVisible();
     await buyer.reload();
     await buyer.screenshot({
       path: "test-results/account-preferences.png",
